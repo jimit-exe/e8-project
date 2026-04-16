@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Backup Status — E8 Audit{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <a class="back-link" href="/">&larr; Dashboard</a>
+  <h1>{{ result.title }}</h1>
+  <p class="subtitle">Scanned {{ result.scan_time[:19] }}
+    {% if maturity %}<span class="ml-badge-sm ml-{{ maturity.maturity_level }}">ML{{ maturity.maturity_level }}</span>{% endif %}
+  </p>
+</div>
+
+<div class="stat-row">
+  <div class="stat-card {% if result.score >= 80 %}score-good{% elif result.score >= 50 %}score-warning{% else %}score-bad{% endif %}">
+    <div class="stat-value">{{ result.score }}%</div><div class="stat-label">Compliance Score</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ result.backup_age_hours | default('?') }}h</div><div class="stat-label">Backup Age</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ result.restore_points | default(0) }}</div><div class="stat-label">Restore Points</div>
+  </div>
+  <div class="stat-card {% if result.backup_status == 'compliant' %}score-good{% elif result.backup_status == 'warning' %}score-warning{% else %}score-bad{% endif %}">
+    <div class="stat-value" style="font-size:1.2rem;margin-top:0.4rem;">{{ result.backup_status | default('unknown') | upper }}</div>
+    <div class="stat-label">Status</div>
+  </div>
+</div>
+
+{% if result.findings %}
+<div class="alert-box">
+  <strong>Findings:</strong>
+  {% for f in result.findings %}
+    <br/>&bull; {{ f }}
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if maturity and maturity.recommendations %}
+<div class="recommendations">
+  <h3>Recommendations to reach ML{{ maturity.maturity_level + 1 }}</h3>
+  <ul>
+    {% for rec in maturity.recommendations %}
+    <li>{{ rec }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<h2>Backup Check Results</h2>
+<div class="check-list">
+  {% for c in result.checks %}
+  <div class="check-item {% if c.compliant %}check-pass{% else %}check-fail{% endif %}">
+    <div class="check-icon">{{ "+" if c.compliant else "x" }}</div>
+    <div class="check-body">
+      <div class="check-label">{{ c.label }}</div>
+      <div class="check-detail">{{ c.detail }}</div>
+      {% if c.hours_since is not none %}
+        <div class="check-meta">{{ c.hours_since }}h ago &mdash; threshold: {{ c.threshold_hours }}h</div>
+      {% endif %}
+    </div>
+    <div class="check-status">
+      {% if c.compliant %}
+        <span class="status-pass">Pass</span>
+      {% else %}
+        <span class="status-fail">Fail</span>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

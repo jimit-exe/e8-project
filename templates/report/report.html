@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>E8 Audit Report — {{ generated_at }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 2cm; color: #1e293b; font-size: 13px; }
+    h1   { font-size: 22px; margin-bottom: 2px; }
+    h2   { font-size: 15px; margin-top: 28px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px; }
+    h3   { font-size: 13px; margin-top: 16px; color: #3b82f6; }
+    .meta { color: #64748b; font-size: 11px; margin-bottom: 20px; }
+    .cover { text-align: center; margin: 4cm 0 2cm; }
+    .cover h1 { font-size: 32px; color: #1e293b; }
+    .cover .subtitle { font-size: 16px; color: #3b82f6; margin-top: 4px; }
+    .cover-info { margin-top: 2cm; font-size: 14px; line-height: 2; }
+    .overview { display: flex; gap: 20px; margin-bottom: 24px; flex-wrap: wrap; }
+    .ov-card  { border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 24px; text-align: center; }
+    .ov-val   { font-size: 28px; font-weight: bold; }
+    .good  { color: #16a34a; } .warning { color: #d97706; } .bad { color: #dc2626; }
+    .ml-0 { color: #dc2626; } .ml-1 { color: #d97706; } .ml-2 { color: #3b82f6; } .ml-3 { color: #16a34a; }
+    table  { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+    th     { background: #1e293b; color: #fff; padding: 6px 8px; text-align: left; }
+    td     { padding: 5px 8px; border-bottom: 1px solid #e2e8f0; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    tr.fail td { background: #fef2f2; }
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
+    .sev-critical { background:#fca5a5; color:#7f1d1d; }
+    .sev-high     { background:#fed7aa; color:#7c2d12; }
+    .sev-medium   { background:#fde68a; color:#78350f; }
+    .sev-low      { background:#bbf7d0; color:#14532d; }
+    .sev-none     { background:#e2e8f0; color:#475569; }
+    .pass { color: #16a34a; font-weight: bold; }
+    .fail-text { color: #dc2626; font-weight: bold; }
+    .rec-list { margin: 8px 0; padding-left: 20px; }
+    .rec-list li { margin: 4px 0; color: #475569; font-size: 12px; }
+    .page-break { page-break-before: always; }
+    @media print { .page-break { page-break-before: always; } }
+  </style>
+</head>
+<body>
+
+<!-- Cover page -->
+<div class="cover">
+  <h1>E8 Audit</h1>
+  <div class="subtitle">Essential Eight Compliance Report</div>
+  <div class="cover-info">
+    <strong>Organisation:</strong> {{ org_name }}<br/>
+    <strong>Scan Date:</strong> {{ generated_at }}<br/>
+    <strong>Overall Maturity Level:</strong>
+      <span class="ml-{{ maturity.overall_maturity | default(0) }}">
+        ML{{ maturity.overall_maturity | default('N/A') }}
+      </span><br/>
+    <strong>Overall Score:</strong>
+      <span class="{{ 'good' if overall.score >= 80 else ('warning' if overall.score >= 50 else 'bad') }}">
+        {{ overall.score }}%
+      </span>
+    {% if results[0].demo %}<br/><span class="warning"><strong>DEMO DATA</strong></span>{% endif %}
+  </div>
+</div>
+
+<div class="page-break"></div>
+
+<!-- Executive Summary -->
+<h1>Executive Summary</h1>
+<p class="meta">Generated: {{ generated_at }}</p>
+
+<div class="overview">
+  <div class="ov-card">
+    <div class="ov-val {{ 'good' if overall.score >= 80 else ('warning' if overall.score >= 50 else 'bad') }}">
+      {{ overall.score }}%
+    </div>
+    <div>Overall Score</div>
+  </div>
+  <div class="ov-card">
+    <div class="ov-val ml-{{ maturity.overall_maturity | default(0) }}">
+      ML{{ maturity.overall_maturity | default('N/A') }}
+    </div>
+    <div>Overall Maturity</div>
+  </div>
+  <div class="ov-card">
+    <div class="ov-val">{{ overall.passing }} / {{ overall.total }}</div>
+    <div>Modules Passing (&ge;80%)</div>
+  </div>
+</div>
+
+<!-- Maturity levels table -->
+{% if maturity.controls %}
+<h2>Maturity Levels by Control</h2>
+<table>
+  <thead><tr><th>Control</th><th>Maturity Level</th><th>Score</th></tr></thead>
+  <tbody>
+    {% for r in results %}
+    {% set ctrl = maturity.controls.get(r.module, {}) %}
+    <tr>
+      <td>{{ r.title }}</td>
+      <td class="ml-{{ ctrl.maturity_level | default(0) }}"><strong>ML{{ ctrl.maturity_level | default('?') }}</strong></td>
+      <td class="{{ 'good' if r.score >= 80 else ('warning' if r.score >= 50 else 'bad') }}">{{ r.score }}%</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<!-- Per-module details -->
+{% for r in results %}
+<div class="page-break"></div>
+
+<h2>{{ r.title }} &mdash;
+  <span class="{{ 'good' if r.score >= 80 else ('warning' if r.score >= 50 else 'bad') }}">{{ r.score }}%</span>
+  {% set ctrl = maturity.controls.get(r.module, {}) %}
+  {% if ctrl %}
+    &nbsp; <span class="ml-{{ ctrl.maturity_level | default(0) }}">ML{{ ctrl.maturity_level | default('?') }}</span>
+  {% endif %}
+</h2>
+
+{% if r.module == "patch_assessment" %}
+<p>{{ r.patched }} of {{ r.total }} packages patched. {{ r.unpatched }} unpatched.</p>
+<table>
+  <thead><tr><th>Package</th><th>Version</th><th>CVEs</th><th>Severity</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for p in r.packages %}
+    <tr class="{{ 'fail' if not p.patched }}">
+      <td>{{ p.name }}</td>
+      <td>{{ p.version }}</td>
+      <td>
+        {% if p.cves %}
+          {{ p.cves | map(attribute='cve_id') | join(', ') }}
+        {% else %}
+          {{ p.cve_ids | join(", ") or "—" }}
+        {% endif %}
+      </td>
+      <td><span class="badge sev-{{ p.severity | lower }}">{{ p.severity }}</span></td>
+      <td class="{{ 'pass' if p.patched else 'fail-text' }}">{{ "Patched" if p.patched else "Unpatched" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif r.module == "macro_hardening" %}
+<p>{{ r.compliant }} of {{ r.total }} checks passing.</p>
+<table>
+  <thead><tr><th>Application</th><th>VBAWarnings</th><th>Internet Blocked</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for c in r.checks %}
+    <tr class="{{ '' if c.compliant else 'fail' }}">
+      <td>{{ c.application | default(c.label) }} {{ c.version | default('') }}</td>
+      <td>{{ c.vba_warnings_label | default(c.actual) }}</td>
+      <td>{{ "Yes" if c.block_internet_macros else "No" }}</td>
+      <td class="{{ 'pass' if c.compliant else 'fail-text' }}">{{ "Compliant" if c.compliant else "Non-compliant" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif r.module == "admin_audit" %}
+<p>{{ r.violations }} violation(s) detected across {{ r.total }} accounts. {{ r.stale_count | default(0) }} stale account(s).</p>
+<table>
+  <thead><tr><th>Username</th><th>Whitelisted</th><th>Last Login</th><th>Stale</th><th>Flags</th></tr></thead>
+  <tbody>
+    {% for a in r.accounts %}
+    {% set is_v = a.privileged_groups and not a.in_whitelist %}
+    <tr class="{{ 'fail' if is_v }}">
+      <td>{{ a.name | default(a.username) }}</td>
+      <td class="{{ 'pass' if a.in_whitelist else 'fail-text' }}">{{ "Yes" if a.in_whitelist else "NO" }}</td>
+      <td>{{ a.last_login or "Never" }}</td>
+      <td>{{ "Yes" if a.is_stale else "No" }}</td>
+      <td>{{ a.flags | join(', ') or "—" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif r.module == "backup_status" %}
+<p>Status: <strong>{{ r.backup_status | default('unknown') | upper }}</strong>.
+  Backup age: {{ r.backup_age_hours | default('?') }}h.
+  Restore points: {{ r.restore_points | default(0) }}.
+</p>
+<table>
+  <thead><tr><th>Check</th><th>Status</th><th>Detail</th></tr></thead>
+  <tbody>
+    {% for c in r.checks %}
+    <tr class="{{ '' if c.compliant else 'fail' }}">
+      <td>{{ c.label }}</td>
+      <td class="{{ 'pass' if c.compliant else 'fail-text' }}">{{ "Pass" if c.compliant else "Fail" }}</td>
+      <td>{{ c.detail or '—' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<!-- Recommendations for this control -->
+{% set ctrl = maturity.controls.get(r.module, {}) %}
+{% if ctrl.recommendations %}
+<h3>Recommendations</h3>
+<ul class="rec-list">
+  {% for rec in ctrl.recommendations %}
+  <li>{{ rec }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% endfor %}
+
+<!-- Findings appendix -->
+{% if findings %}
+<div class="page-break"></div>
+<h2>All Findings</h2>
+<table>
+  <thead><tr><th>Severity</th><th>Module</th><th>Description</th><th>Current</th><th>Expected</th><th>Recommendation</th></tr></thead>
+  <tbody>
+    {% for f in findings %}
+    <tr class="{{ 'fail' if f.severity == 'CRITICAL' }}">
+      <td><span class="badge sev-{{ f.severity | lower }}">{{ f.severity }}</span></td>
+      <td>{{ f.module }}</td>
+      <td>{{ f.description }}</td>
+      <td>{{ f.current }}</td>
+      <td>{{ f.expected }}</td>
+      <td>{{ f.recommendation }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}E8 Audit{% endblock %}</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+</head>
+<body>
+  <nav class="navbar">
+    <a class="nav-brand" href="/">E8 Audit</a>
+    <span class="mode-badge mode-{{ e8_mode | default('demo') }}">{{ (e8_mode | default('demo')) | upper }} MODE</span>
+    <div class="nav-links">
+      <a href="/">Dashboard</a>
+      <a href="/module/patch_assessment">Patches</a>
+      <a href="/module/macro_hardening">Macros</a>
+      <a href="/module/admin_audit">Admins</a>
+      <a href="/module/backup_status">Backups</a>
+      <a href="/report/html" target="_blank">HTML Report</a>
+      <a href="/report/pdf">PDF Report</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    Essential Eight Compliance Checker &mdash; ASD E8 Maturity Model
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

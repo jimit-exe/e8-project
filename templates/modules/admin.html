@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Admin Audit — E8 Audit{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <a class="back-link" href="/">&larr; Dashboard</a>
+  <h1>{{ result.title }}</h1>
+  <p class="subtitle">Scanned {{ result.scan_time[:19] }}
+    {% if maturity %}<span class="ml-badge-sm ml-{{ maturity.maturity_level }}">ML{{ maturity.maturity_level }}</span>{% endif %}
+  </p>
+</div>
+
+<div class="stat-row">
+  <div class="stat-card {% if result.score >= 80 %}score-good{% elif result.score >= 50 %}score-warning{% else %}score-bad{% endif %}">
+    <div class="stat-value">{{ result.score }}%</div><div class="stat-label">Compliance Score</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ result.total }}</div><div class="stat-label">Total Accounts</div>
+  </div>
+  <div class="stat-card score-bad">
+    <div class="stat-value">{{ result.unexpected_count | default(result.violations) }}</div><div class="stat-label">Unexpected</div>
+  </div>
+  <div class="stat-card {% if result.stale_count | default(0) > 0 %}score-warning{% else %}score-good{% endif %}">
+    <div class="stat-value">{{ result.stale_count | default(0) }}</div><div class="stat-label">Stale (>90d)</div>
+  </div>
+</div>
+
+{% if result.violation_accounts %}
+<div class="alert-box">
+  <strong>{{ result.violations }} account(s) have admin rights outside the whitelist:</strong>
+  {% for a in result.violation_accounts %}
+    <span class="violation-tag">{{ a.name | default(a.username) }}</span>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if maturity and maturity.recommendations %}
+<div class="recommendations">
+  <h3>Recommendations to reach ML{{ maturity.maturity_level + 1 }}</h3>
+  <ul>
+    {% for rec in maturity.recommendations %}
+    <li>{{ rec }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<h2>All Privileged Accounts</h2>
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>Username</th><th>Enabled</th><th>Whitelisted</th><th>Groups</th>
+      <th>Last Login</th><th>Days Since</th><th>Flags</th><th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for a in result.accounts %}
+    {% set is_violation = a.privileged_groups and not a.in_whitelist %}
+    <tr class="{% if is_violation %}row-fail{% endif %}">
+      <td><strong>{{ a.name | default(a.username) }}</strong></td>
+      <td>{{ "Yes" if a.enabled else "No" }}</td>
+      <td>
+        {% if a.in_whitelist %}
+          <span class="status-pass">Yes</span>
+        {% else %}
+          <span class="status-fail">No</span>
+        {% endif %}
+      </td>
+      <td>
+        {% for g in a.privileged_groups %}
+          <span class="group-badge">{{ g }}</span>
+        {% else %}
+          <span class="text-muted">&mdash;</span>
+        {% endfor %}
+      </td>
+      <td>{{ a.last_login or "Never" }}</td>
+      <td>
+        {% if a.days_since_login is not none %}
+          <span class="{% if a.is_stale %}text-warning{% endif %}">{{ a.days_since_login }}d</span>
+        {% else %}
+          <span class="text-muted">&mdash;</span>
+        {% endif %}
+      </td>
+      <td>
+        {% for f in a.flags | default([]) %}
+          <span class="flag-tag">{{ f }}</span>
+        {% else %}
+          <span class="text-muted">&mdash;</span>
+        {% endfor %}
+      </td>
+      <td>
+        {% if is_violation %}
+          <span class="status-fail">Unexpected</span>
+        {% elif a.is_stale %}
+          <span class="status-warn">Stale</span>
+        {% elif a.privileged_groups %}
+          <span class="status-pass">Authorised</span>
+        {% else %}
+          <span class="text-muted">Standard</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="info-box">
+  <strong>Whitelist:</strong>
+  {% for w in result.whitelist %}
+    <code>{{ w }}</code>{% if not loop.last %}, {% endif %}
+  {% endfor %}
+  &mdash; configure via <code>data/admin_whitelist.json</code> or <code>ADMIN_WHITELIST</code> env var.
+</div>
+{% endblock %}

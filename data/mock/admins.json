@@ -1,0 +1,13 @@
+{
+  "scan_time": "2026-04-09T10:00:00Z",
+  "whitelist": ["Administrator", "sysadmin", "it_admin"],
+  "accounts": [
+    {"username": "Administrator", "enabled": true,  "last_login": "2026-04-08", "in_whitelist": true,  "privileged_groups": ["Administrators"], "flags": []},
+    {"username": "sysadmin",      "enabled": true,  "last_login": "2026-04-09", "in_whitelist": true,  "privileged_groups": ["Administrators", "Remote Desktop Users"], "flags": []},
+    {"username": "it_admin",      "enabled": true,  "last_login": "2026-04-07", "in_whitelist": true,  "privileged_groups": ["Administrators"], "flags": ["password_never_expires"]},
+    {"username": "jdoe",          "enabled": true,  "last_login": "2026-04-09", "in_whitelist": false, "privileged_groups": ["Administrators"], "flags": []},
+    {"username": "temp_user",     "enabled": true,  "last_login": "2025-12-15", "in_whitelist": false, "privileged_groups": ["Administrators", "Backup Operators"], "flags": []},
+    {"username": "Guest",         "enabled": true,  "last_login": null,         "in_whitelist": false, "privileged_groups": [], "flags": []},
+    {"username": "service_acct",  "enabled": true,  "last_login": "2026-04-09", "in_whitelist": false, "privileged_groups": ["Administrators"], "flags": []}
+  ]
+}

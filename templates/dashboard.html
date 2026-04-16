@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — E8 Audit{% endblock %}
+
+{% block content %}
+
+<!-- Status banner -->
+<div class="status-banner">
+  <div class="banner-left">
+    <span class="ml-badge ml-{{ maturity.overall_maturity }}">ML{{ maturity.overall_maturity }}</span>
+    <span class="banner-text">Overall Maturity Level {{ maturity.overall_maturity }} of 3</span>
+  </div>
+  <div class="banner-center">
+    <span class="banner-meta">Last scan: {{ scan_timestamp[:19] if scan_timestamp else 'Never' }}</span>
+    <span class="mode-indicator mode-{{ e8_mode }}">{{ e8_mode | upper }}</span>
+  </div>
+  <div class="banner-right">
+    <button class="btn btn-primary" id="btnRunScan" onclick="runScan()">Run Scan</button>
+    <a class="btn btn-secondary" href="/api/report" target="_blank">Export Report</a>
+  </div>
+</div>
+
+<div class="page-header">
+  <h1>Compliance Dashboard</h1>
+  <p class="subtitle">Essential Eight — Maturity Level Assessment</p>
+</div>
+
+<!-- Overall score -->
+<div class="overall-card {% if overall >= 80 %}score-good{% elif overall >= 50 %}score-warning{% else %}score-bad{% endif %}">
+  <div class="overall-score">{{ overall }}%</div>
+  <div class="overall-label">Overall Compliance Score</div>
+</div>
+
+<!-- Module score cards -->
+<div class="card-grid">
+  {% for r in results %}
+  {% set ml = maturity.controls.get(r.module, {}) %}
+  <a class="module-card {% if r.score >= 80 %}border-good{% elif r.score >= 50 %}border-warning{% else %}border-bad{% endif %}"
+     href="/module/{{ r.module }}">
+    <div class="module-title">{{ r.title }}</div>
+    <div class="module-score {% if r.score >= 80 %}text-good{% elif r.score >= 50 %}text-warning{% else %}text-bad{% endif %}">
+      {{ r.score }}%
+    </div>
+    <div class="score-bar-bg">
+      <div class="score-bar {% if r.score >= 80 %}bar-good{% elif r.score >= 50 %}bar-warning{% else %}bar-bad{% endif %}"
+           style="width: {{ r.score }}%"></div>
+    </div>
+    {% if ml %}
+    <div class="module-ml">
+      <span class="ml-badge-sm ml-{{ ml.maturity_level }}">ML{{ ml.maturity_level }}</span>
+    </div>
+    {% endif %}
+    {% if r.module == "patch_assessment" %}
+      <p class="module-meta">{{ r.unpatched }} unpatched / {{ r.total }} packages</p>
+    {% elif r.module == "macro_hardening" %}
+      <p class="module-meta">{{ r.non_compliant }} checks failing / {{ r.total }}</p>
+    {% elif r.module == "admin_audit" %}
+      <p class="module-meta">{{ r.violations }} violation(s) / {{ r.total }} accounts</p>
+    {% elif r.module == "backup_status" %}
+      <p class="module-meta">{{ r.non_compliant }} checks failing / {{ r.total }}</p>
+    {% endif %}
+  </a>
+  {% endfor %}
+</div>
+
+<!-- Charts -->
+<div class="charts-row">
+  <div class="chart-card">
+    <h2>Maturity Levels by Control</h2>
+    <canvas id="radarChart" height="280"></canvas>
+  </div>
+  <div class="chart-card">
+    <h2>Patch Severity Breakdown</h2>
+    <canvas id="patchDonut" height="280"></canvas>
+  </div>
+</div>
+
+<!-- Findings table -->
+{% if findings %}
+<div class="findings-section">
+  <h2>Findings</h2>
+  <table class="data-table findings-table" id="findingsTable">
+    <thead>
+      <tr>
+        <th class="sortable" onclick="sortTable(0)">Severity</th>
+        <th class="sortable" onclick="sortTable(1)">Module</th>
+        <th>Description</th>
+        <th>Current</th>
+        <th>Expected</th>
+        <th>Recommendation</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in findings %}
+      <tr class="{% if f.severity == 'CRITICAL' %}row-fail{% endif %}">
+        <td><span class="sev-badge sev-{{ f.severity | lower }}">{{ f.severity }}</span></td>
+        <td>{{ f.module }}</td>
+        <td>{{ f.description }}</td>
+        <td><code>{{ f.current }}</code></td>
+        <td><code>{{ f.expected }}</code></td>
+        <td>{{ f.recommendation }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<script>
+  // Maturity radar chart (0-3 scale)
+  const mlLabels = [
+    {% for r in results %}"{{ r.title }}"{% if not loop.last %}, {% endif %}{% endfor %}
+  ];
+  const mlScores = [
+    {% for r in results %}{{ maturity.controls.get(r.module, {}).get('maturity_level', 0) }}{% if not loop.last %}, {% endif %}{% endfor %}
+  ];
+
+  initMaturityRadar(mlLabels, mlScores);
+
+  // Patch severity donut
+  {% set patch = results | selectattr("module", "equalto", "patch_assessment") | first %}
+  const patchSeverity = {{ patch.severity_counts | tojson }};
+  initPatchDonut(patchSeverity);
+</script>
+{% endblock %}

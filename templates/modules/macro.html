@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Macro Hardening — E8 Audit{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <a class="back-link" href="/">&larr; Dashboard</a>
+  <h1>{{ result.title }}</h1>
+  <p class="subtitle">Scanned {{ result.scan_time[:19] }}
+    {% if maturity %}<span class="ml-badge-sm ml-{{ maturity.maturity_level }}">ML{{ maturity.maturity_level }}</span>{% endif %}
+  </p>
+</div>
+
+<div class="stat-row">
+  <div class="stat-card {% if result.score >= 80 %}score-good{% elif result.score >= 50 %}score-warning{% else %}score-bad{% endif %}">
+    <div class="stat-value">{{ result.score }}%</div><div class="stat-label">Compliance Score</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ result.total }}</div><div class="stat-label">Total Checks</div>
+  </div>
+  <div class="stat-card score-good">
+    <div class="stat-value">{{ result.compliant }}</div><div class="stat-label">Passing</div>
+  </div>
+  <div class="stat-card score-bad">
+    <div class="stat-value">{{ result.non_compliant }}</div><div class="stat-label">Failing</div>
+  </div>
+</div>
+
+{% if maturity and maturity.recommendations %}
+<div class="recommendations">
+  <h3>Recommendations to reach ML{{ maturity.maturity_level + 1 }}</h3>
+  <ul>
+    {% for rec in maturity.recommendations %}
+    <li>{{ rec }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<h2>Application Macro Settings</h2>
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>Application</th>
+      <th>Version</th>
+      <th>VBAWarnings</th>
+      <th>Internet Blocked</th>
+      <th>Trusted Locations</th>
+      <th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for c in result.checks %}
+    <tr class="{% if not c.compliant %}row-fail{% endif %}">
+      <td><strong>{{ c.application | default(c.label) }}</strong></td>
+      <td>{{ c.version | default('') }}</td>
+      <td>
+        <code>{{ c.vba_warnings_value | default(c.actual) }}</code>
+        <span class="text-muted"> &mdash; {{ c.vba_warnings_label | default('') }}</span>
+      </td>
+      <td>
+        {% if c.block_internet_macros %}
+          <span class="status-pass">Yes</span>
+        {% else %}
+          <span class="status-fail">No</span>
+        {% endif %}
+      </td>
+      <td>
+        {% for loc in c.trusted_locations | default([]) %}
+          <code class="reg-key">{{ loc.path }}</code>
+          {% if loc.is_network %}<span class="flag-tag">Network</span>{% endif %}
+          {% if loc.is_user_writable %}<span class="flag-tag">User-writable</span>{% endif %}
+          {% if not loop.last %}<br/>{% endif %}
+        {% else %}
+          <span class="text-muted">&mdash;</span>
+        {% endfor %}
+      </td>
+      <td>
+        {% if c.compliant %}
+          <span class="status-pass">Compliant</span>
+        {% else %}
+          <span class="status-fail">Non-compliant</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% for c in result.checks %}
+  {% if c.findings %}
+  <div class="alert-box" style="margin-top:0.5rem">
+    <strong>{{ c.application | default(c.label) }} {{ c.version | default('') }}:</strong>
+    {% for f in c.findings %}
+      <br/>&bull; {{ f }}
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endfor %}
+
+<div class="info-box">
+  <strong>VBAWarnings values:</strong>
+  1 = Enable all macros &nbsp;|&nbsp; 2 = Prompt &nbsp;|&nbsp; 3 = Digitally signed only &nbsp;|&nbsp; <strong>4 = Disable all (recommended)</strong>
+  <br/><strong>E8 requirement:</strong> Value 3 or 4, with BlockContentExecutionFromInternet enabled, and no risky trusted locations.
+</div>
+{% endblock %}

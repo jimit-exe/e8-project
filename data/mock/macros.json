@@ -1,0 +1,69 @@
+{
+  "scan_time": "2026-04-09T10:00:00Z",
+  "checks": [
+    {
+      "id": "macro_word",
+      "label": "Word 16.0 macros",
+      "application": "Word",
+      "version": "16.0",
+      "registry_key": "HKCU\\Software\\Microsoft\\Office\\16.0\\Word\\Security\\VBAWarnings",
+      "expected": "3 or 4",
+      "actual": 4,
+      "compliant": true,
+      "block_internet_macros": true,
+      "trusted_locations": [],
+      "findings": []
+    },
+    {
+      "id": "macro_excel",
+      "label": "Excel 16.0 macros",
+      "application": "Excel",
+      "version": "16.0",
+      "registry_key": "HKCU\\Software\\Microsoft\\Office\\16.0\\Excel\\Security\\VBAWarnings",
+      "expected": "3 or 4",
+      "actual": 2,
+      "compliant": false,
+      "block_internet_macros": false,
+      "trusted_locations": [
+        {"path": "\\\\fileserver\\templates", "is_network": true, "is_user_writable": false}
+      ],
+      "findings": [
+        "Macros disabled with notification — users can still enable",
+        "Internet macros not blocked (BlockContentExecutionFromInternet != 1)",
+        "1 trusted location(s) on network shares or user-writable paths"
+      ]
+    },
+    {
+      "id": "macro_powerpoint",
+      "label": "PowerPoint 16.0 macros",
+      "application": "PowerPoint",
+      "version": "16.0",
+      "registry_key": "HKCU\\Software\\Microsoft\\Office\\16.0\\PowerPoint\\Security\\VBAWarnings",
+      "expected": "3 or 4",
+      "actual": 3,
+      "compliant": true,
+      "block_internet_macros": true,
+      "trusted_locations": [],
+      "findings": []
+    },
+    {
+      "id": "macro_word_14",
+      "label": "Word 14.0 macros",
+      "application": "Word",
+      "version": "14.0",
+      "registry_key": "HKCU\\Software\\Microsoft\\Office\\14.0\\Word\\Security\\VBAWarnings",
+      "expected": "3 or 4",
+      "actual": 1,
+      "compliant": false,
+      "block_internet_macros": false,
+      "trusted_locations": [
+        {"path": "C:\\Users\\jdoe\\Documents\\Macros", "is_network": false, "is_user_writable": true}
+      ],
+      "findings": [
+        "All macros are enabled — extremely dangerous",
+        "Internet macros not blocked (BlockContentExecutionFromInternet != 1)",
+        "1 trusted location(s) on network shares or user-writable paths"
+      ]
+    }
+  ]
+}

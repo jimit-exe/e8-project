@@ -1,0 +1,14 @@
+{
+  "scan_time": "2026-04-09T10:00:00Z",
+  "os_info": "Windows 11 22H2",
+  "packages": [
+    {"name": "OpenSSL", "version": "1.1.1t", "cve_ids": ["CVE-2023-0286"], "severity": "HIGH", "patched": false},
+    {"name": "curl", "version": "7.88.0", "cve_ids": ["CVE-2023-23914"], "severity": "MEDIUM", "patched": false},
+    {"name": "Python", "version": "3.11.3", "cve_ids": [], "severity": "NONE", "patched": true},
+    {"name": "Git", "version": "2.40.1", "cve_ids": [], "severity": "NONE", "patched": true},
+    {"name": "Node.js", "version": "18.14.0", "cve_ids": ["CVE-2023-30581"], "severity": "HIGH", "patched": false},
+    {"name": "libpng", "version": "1.6.39", "cve_ids": [], "severity": "NONE", "patched": true},
+    {"name": "zlib", "version": "1.2.11", "cve_ids": ["CVE-2022-37434"], "severity": "CRITICAL", "patched": false},
+    {"name": "SQLite", "version": "3.41.2", "cve_ids": [], "severity": "NONE", "patched": true}
+  ]
+}

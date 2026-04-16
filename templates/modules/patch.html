@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Patch Assessment — E8 Audit{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <a class="back-link" href="/">&larr; Dashboard</a>
+  <h1>{{ result.title }}</h1>
+  <p class="subtitle">{{ result.os_info }} &mdash; scanned {{ result.scan_time[:19] }}
+    {% if maturity %}<span class="ml-badge-sm ml-{{ maturity.maturity_level }}">ML{{ maturity.maturity_level }}</span>{% endif %}
+  </p>
+</div>
+
+<div class="stat-row">
+  <div class="stat-card {% if result.score >= 80 %}score-good{% elif result.score >= 50 %}score-warning{% else %}score-bad{% endif %}">
+    <div class="stat-value">{{ result.score }}%</div><div class="stat-label">Compliance Score</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ result.total }}</div><div class="stat-label">Total Packages</div>
+  </div>
+  <div class="stat-card score-good">
+    <div class="stat-value">{{ result.patched }}</div><div class="stat-label">Patched</div>
+  </div>
+  <div class="stat-card score-bad">
+    <div class="stat-value">{{ result.unpatched }}</div><div class="stat-label">Unpatched</div>
+  </div>
+</div>
+
+<div class="charts-row">
+  <div class="chart-card" style="max-width:420px">
+    <h2>Severity Distribution</h2>
+    <canvas id="sevChart" height="220"></canvas>
+  </div>
+</div>
+
+{% if maturity and maturity.recommendations %}
+<div class="recommendations">
+  <h3>Recommendations to reach ML{{ maturity.maturity_level + 1 }}</h3>
+  <ul>
+    {% for rec in maturity.recommendations %}
+    <li>{{ rec }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<h2>Package Details</h2>
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>Package</th><th>Version</th><th>CVEs</th><th>Severity</th><th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for p in result.packages %}
+    <tr class="{% if not p.patched %}row-fail{% endif %}">
+      <td>{{ p.name }}</td>
+      <td>{{ p.version }}</td>
+      <td>
+        {% for cve in p.cves %}
+          <span class="cve-badge" title="{{ cve.description[:100] if cve.description else '' }}">{{ cve.cve_id }}</span>
+        {% else %}
+          {% for cve_id in p.cve_ids %}
+            <span class="cve-badge">{{ cve_id }}</span>
+          {% else %}
+            <span class="text-muted">&mdash;</span>
+          {% endfor %}
+        {% endfor %}
+      </td>
+      <td><span class="sev-badge sev-{{ p.severity | lower }}">{{ p.severity }}</span></td>
+      <td>
+        {% if p.patched %}
+          <span class="status-pass">Patched</span>
+        {% else %}
+          <span class="status-fail">Unpatched</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<script>
+  initSeverityBar({{ result.severity_counts | tojson }});
+</script>
+{% endblock %}

@@ -1,0 +1,11 @@
+{
+  "scan_time": "2026-04-09T10:00:00Z",
+  "last_backup_success": "2026-04-08T02:00:00Z",
+  "last_backup_failure": null,
+  "backup_age_hours": 36,
+  "restore_points": 3,
+  "status": "warning",
+  "findings": [
+    "Last successful backup was 36h ago — exceeds 24h ideal threshold"
+  ]
+}
