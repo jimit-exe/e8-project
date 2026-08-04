@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Scan History — E8 Audit{% endblock %}
+{% block topbar %}📈 Scan History{% endblock %}
+
+{% block content %}
+<div class="header-row">
+  <div>
+    <h1>Scan History</h1>
+    <p class="subtitle">{{ scans | length }} scan(s) recorded &middot; track your maturity over time</p>
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-ghost" href="/api/trend" target="_blank">Trend JSON</a>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:1.5rem;">
+  <div class="card-title">Compliance & Maturity Over Time</div>
+  <div style="height:260px;"><canvas id="trendChart"></canvas></div>
+</div>
+
+{% if scans %}
+<div class="table-wrap">
+<table class="data-table">
+  <thead><tr>
+    <th>#</th><th>Timestamp</th><th>Mode</th><th>Maturity</th><th>Compliance</th><th>Findings</th><th></th>
+  </tr></thead>
+  <tbody>
+    {% for s in scans %}
+    <tr>
+      <td>{{ s.id }}</td>
+      <td>{{ s.timestamp[:19] | replace('T',' ') }}</td>
+      <td><span class="mode-indicator mode-{{ s.mode }}">{{ s.mode | upper }}</span></td>
+      <td><span class="ml-badge-sm ml-{{ s.overall_maturity }}">ML{{ s.overall_maturity }}</span></td>
+      <td>
+        <span class="{% if s.overall_score>=80 %}text-good{% elif s.overall_score>=50 %}text-warning{% else %}text-bad{% endif %}">{{ s.overall_score }}%</span>
+      </td>
+      <td>{{ s.findings_count }}</td>
+      <td><a class="btn btn-ghost btn-sm" href="/scan/{{ s.id }}">View</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="card empty"><div class="big">📭</div>No scans recorded yet. Run a scan from the dashboard.</div>
+{% endif %}
+
+<script>initTrendChart({{ trend | tojson }});</script>
+{% endblock %}

@@ -1,0 +1,7 @@
+{#
+  Minimal layout used to render a single module's results as a standalone HTML
+  fragment (no page chrome), which the Vue module controller injects into the
+  page once the background scan completes. Module templates select this layout
+  via {% extends layout|default("base.html") %}.
+#}
+{% block content %}{% endblock %}

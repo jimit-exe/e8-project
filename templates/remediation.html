@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Remediation — E8 Audit{% endblock %}
+{% block topbar %}✅ Remediation Register{% endblock %}
+
+{% set status_labels = {'open':'Open','in_progress':'In Progress','resolved':'Resolved','accepted_risk':'Accepted Risk'} %}
+
+{% block content %}
+<div class="header-row">
+  <div>
+    <h1>Remediation Register (POA&amp;M)</h1>
+    <p class="subtitle">Every finding is tracked here until it's fixed, accepted, or falls off a re-scan.</p>
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-ghost" href="/export/remediation.csv">⬇ Export CSV</a>
+  </div>
+</div>
+
+<div class="summary-grid" style="grid-template-columns: repeat(4,1fr);">
+  <div class="kpi"><div class="kpi-label">Open</div><div class="kpi-value text-bad">{{ stats.open }}</div></div>
+  <div class="kpi"><div class="kpi-label">In Progress</div><div class="kpi-value" style="color:var(--accent)">{{ stats.in_progress }}</div></div>
+  <div class="kpi"><div class="kpi-label">Resolved</div><div class="kpi-value text-good">{{ stats.resolved }}</div></div>
+  <div class="kpi"><div class="kpi-label">Accepted Risk</div><div class="kpi-value text-muted">{{ stats.accepted_risk }}</div></div>
+</div>
+
+<div class="rem-toolbar">
+  <span class="text-muted" style="font-size:0.78rem;">Filter:</span>
+  <a class="filter-chip {{ 'active' if not active_status }}" href="/remediation">All</a>
+  {% for st in ['open','in_progress','resolved','accepted_risk'] %}
+    <a class="filter-chip {{ 'active' if active_status==st }}" href="/remediation?status={{ st }}">{{ status_labels[st] }}</a>
+  {% endfor %}
+  <span style="width:1px;height:20px;background:var(--border);margin:0 0.25rem;"></span>
+  {% for sv in ['CRITICAL','HIGH','MEDIUM','LOW'] %}
+    <a class="filter-chip {{ 'active' if active_severity==sv }}" href="/remediation?severity={{ sv }}">{{ sv | capitalize }}</a>
+  {% endfor %}
+</div>
+
+{% if items %}
+  {% for it in items %}
+  <div class="rem-item sev-l-{{ it.severity | lower }}" id="rem-{{ it.id }}">
+    <div class="rem-head" onclick="toggleRem({{ it.id }})">
+      <span class="sev-badge sev-{{ it.severity | lower }}">{{ it.severity }}</span>
+      <span class="rem-title">{{ it.title }}</span>
+      <span class="group-badge">{{ it.module_title }}</span>
+      {% if it.owner %}<span class="pill">👤 {{ it.owner }}</span>{% endif %}
+      {% if it.due_date %}<span class="pill">📅 {{ it.due_date }}</span>{% endif %}
+      <span class="status-tag st-{{ it.status }}">{{ status_labels.get(it.status, it.status) }}</span>
+    </div>
+    <div class="rem-body">
+      <div class="rem-meta-line">
+        <span><strong>Current:</strong> <code>{{ it.current_state }}</code></span>
+        <span><strong>Expected:</strong> <code>{{ it.expected_state }}</code></span>
+        <span><strong>First seen:</strong> {{ (it.first_seen or '')[:10] }}</span>
+        <span><strong>Last seen:</strong> {{ (it.last_seen or '')[:10] }}</span>
+      </div>
+      <p style="margin-bottom:0.85rem;"><strong>Recommendation:</strong> {{ it.recommendation }}</p>
+      <form method="post" action="/remediation/{{ it.id }}" class="inline-form">
+        <div class="form-row">
+          <label>Status</label>
+          <select name="status">
+            {% for st in ['open','in_progress','resolved','accepted_risk'] %}
+              <option value="{{ st }}" {{ 'selected' if it.status==st }}>{{ status_labels[st] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Owner</label>
+          <input type="text" name="owner" value="{{ it.owner }}" placeholder="Assign…"/>
+        </div>
+        <div class="form-row">
+          <label>Due date</label>
+          <input type="date" name="due_date" value="{{ it.due_date }}"/>
+        </div>
+        <div class="form-row" style="flex:1;min-width:200px;">
+          <label>Notes</label>
+          <input type="text" name="notes" value="{{ it.notes }}" placeholder="Add a note…"/>
+        </div>
+        <button class="btn btn-primary btn-sm" type="submit">Save</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+<div class="card empty"><div class="big">✨</div>Nothing here. No remediation items match this filter.</div>
+{% endif %}
+{% endblock %}

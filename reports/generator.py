@@ -18,6 +18,14 @@ from reportlab.platypus import (
 
 from config import REPORT_OUTPUT_DIR, ORG_NAME
 
+
+def _org_name() -> str:
+    try:
+        import settings
+        return settings.org_name()
+    except Exception:
+        return ORG_NAME
+
 _SEVERITY_COLOUR = {
     "CRITICAL": colors.HexColor("#dc2626"),
     "HIGH":     colors.HexColor("#ea580c"),
@@ -60,7 +68,7 @@ def generate_html(results: list[dict], maturity: dict = None, findings: list[dic
         overall=_overall(results),
         maturity=maturity or {},
         findings=findings or [],
-        org_name=ORG_NAME,
+        org_name=_org_name(),
         overall_score=overall_score,
     )
 
@@ -95,7 +103,7 @@ def generate_pdf(results: list[dict], maturity: dict = None, findings: list[dict
     story.append(Paragraph("E8 Audit", ParagraphStyle("CoverTitle", parent=styles["Title"], fontSize=36)))
     story.append(Paragraph("Essential Eight Compliance Report", ParagraphStyle("CoverSub", parent=styles["Heading1"], fontSize=18, textColor=colors.HexColor("#3b82f6"))))
     story.append(Spacer(1, 2*cm))
-    story.append(Paragraph(f"Organisation: <b>{ORG_NAME}</b>", normal))
+    story.append(Paragraph(f"Organisation: <b>{_org_name()}</b>", normal))
     story.append(Paragraph(f"Scan Date: {generated_at}", normal))
     story.append(Paragraph(f"Overall Maturity Level: <b>ML{overall_ml}</b>", normal))
     story.append(Paragraph(f"Overall Compliance Score: <b>{overall['score']}%</b>", normal))
@@ -183,6 +191,14 @@ def generate_pdf(results: list[dict], maturity: dict = None, findings: list[dict
             _pdf_admin_section(story, r, styles, small)
         elif mod == "backup_status":
             _pdf_backup_section(story, r, styles, small)
+        elif mod == "os_patching":
+            _pdf_os_section(story, r, styles, small)
+        elif mod == "mfa_auth":
+            _pdf_mfa_section(story, r, styles, small)
+        elif mod == "app_control":
+            _pdf_appcontrol_section(story, r, styles, small)
+        elif mod == "user_hardening":
+            _pdf_hardening_section(story, r, styles, small)
 
         # Recommendations
         recs = ctrl.get("recommendations", [])
@@ -272,6 +288,69 @@ def _pdf_backup_section(story, r, styles, small):
             detail[:80],
         ])
     t = Table(rows, colWidths=[5*cm, 2*cm, 9*cm])
+    _apply_checks_style(t, r.get("checks", []))
+    story.append(t)
+
+
+def _pdf_os_section(story, r, styles, small):
+    headers = ["Host", "Operating System", "Supported", "Missing", "Status"]
+    rows = [headers]
+    for s in r.get("systems", []):
+        rows.append([
+            s.get("hostname", ""),
+            s.get("os_name", ""),
+            "Yes" if s.get("supported", True) else "EOL",
+            f"{s.get('missing_patches', 0)} ({s.get('critical_missing', 0)} crit)",
+            s.get("status", "").upper(),
+        ])
+    t = Table(rows, colWidths=[2.5*cm, 5.5*cm, 2*cm, 3*cm, 2.5*cm])
+    _apply_checks_style(t, r.get("systems", []))
+    story.append(t)
+
+
+def _pdf_mfa_section(story, r, styles, small):
+    headers = ["Service", "Category", "Coverage", "Enforced", "Factor", "Status"]
+    rows = [headers]
+    for s in r.get("services", []):
+        rows.append([
+            s.get("name", ""),
+            s.get("category", ""),
+            f"{s.get('users_mfa', 0)}/{s.get('users_total', 0)}",
+            "Yes" if s.get("mfa_enforced") else "No",
+            s.get("strongest_factor", ""),
+            "OK" if s.get("compliant") else "Gap",
+        ])
+    t = Table(rows, colWidths=[3.5*cm, 2.8*cm, 2*cm, 2*cm, 3*cm, 2*cm])
+    _apply_checks_style(t, r.get("services", []))
+    story.append(t)
+
+
+def _pdf_appcontrol_section(story, r, styles, small):
+    headers = ["Control", "Scope", "Enforcement", "Status"]
+    rows = [headers]
+    for c in r.get("checks", []):
+        rows.append([
+            c.get("label", ""),
+            c.get("scope", ""),
+            c.get("enforcement", ""),
+            "Compliant" if c.get("compliant") else "Gap",
+        ])
+    t = Table(rows, colWidths=[7*cm, 3*cm, 3*cm, 2.5*cm])
+    _apply_checks_style(t, r.get("checks", []))
+    story.append(t)
+
+
+def _pdf_hardening_section(story, r, styles, small):
+    headers = ["Check", "Tier", "Status", "Detail"]
+    rows = [headers]
+    for c in r.get("checks", []):
+        rows.append([
+            c.get("label", ""),
+            str(c.get("tier", "")),
+            "Hardened" if c.get("compliant") else "Gap",
+            (c.get("detail", "") or "")[:48],
+        ])
+    t = Table(rows, colWidths=[5.5*cm, 1.2*cm, 2*cm, 6.8*cm])
     _apply_checks_style(t, r.get("checks", []))
     story.append(t)
 

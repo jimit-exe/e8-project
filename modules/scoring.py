@@ -194,6 +194,182 @@ def _score_admin(result: dict) -> dict:
     return {"maturity_level": ml, "recommendations": recommendations}
 
 
+def _score_os(result: dict) -> dict:
+    """
+    ML0 = unsupported OS present, or a critical OS patch missing
+    ML1 = all supported, patched within ~1 month, no critical missing
+    ML2 = patched within ~2 weeks (14 days), no high missing
+    ML3 = patched within 48 hours, everything current
+    """
+    systems = result.get("systems", [])
+    if not systems:
+        return {"maturity_level": 0, "recommendations": ["No operating systems detected"]}
+
+    unsupported = any(not s.get("supported", True) for s in systems)
+    critical = any(s.get("critical_missing", 0) > 0 for s in systems)
+    high = any(s.get("high_missing", 0) > 0 for s in systems)
+    internet_missing = any(s.get("internet_facing") and s.get("missing_patches", 0) > 0 for s in systems)
+
+    lags = [s.get("patch_lag_days") for s in systems if s.get("patch_lag_days") is not None]
+    max_lag = max(lags) if lags else 0
+    any_missing = any(s.get("missing_patches", 0) > 0 for s in systems)
+
+    if unsupported or critical:
+        ml = 0
+    elif high or internet_missing or max_lag > 30:
+        ml = 1
+    elif any_missing or max_lag > 14:
+        ml = 1 if max_lag > 30 else 2
+    elif max_lag > 2:
+        ml = 2
+    else:
+        ml = 3
+
+    recommendations = []
+    if unsupported:
+        recommendations.append("Replace or isolate operating systems that are past end-of-support")
+    if ml < 1:
+        recommendations.append("Patch all critical OS vulnerabilities immediately to reach ML1")
+    if ml < 2:
+        recommendations.append("Patch operating systems within 2 weeks of release (48h for internet-facing) for ML2")
+        recommendations.append("Deploy a vulnerability scanner to detect missing OS patches automatically")
+    if ml < 3:
+        recommendations.append("Patch critical OS vulnerabilities within 48 hours for ML3")
+        recommendations.append("Automate OS patch deployment across the fleet")
+
+    return {"maturity_level": ml, "recommendations": recommendations}
+
+
+def _score_mfa(result: dict) -> dict:
+    """
+    ML0 = MFA not fully enforced on internet-facing/remote/privileged services
+    ML1 = MFA enforced on internet-facing, remote-access and privileged accounts
+    ML2 = ML1 + MFA enforced on services holding important data
+    ML3 = ML2 + phishing-resistant MFA everywhere it is used
+    """
+    services = result.get("services", [])
+    if not services:
+        return {"maturity_level": 0, "recommendations": ["No authentication services detected"]}
+
+    def _covered(categories):
+        relevant = [s for s in services if s.get("category") in categories]
+        return relevant and all(s.get("full_coverage") for s in relevant)
+
+    ml1_ok = _covered({"internet_facing", "remote_access", "privileged"})
+    ml2_ok = _covered({"internet_facing", "remote_access", "privileged", "important_data"})
+    all_pr = all(
+        s.get("factor_rank", 0) >= 3
+        for s in services
+        if s.get("users_mfa", 0) > 0
+    ) and ml2_ok
+
+    if not ml1_ok:
+        ml = 0
+    elif not ml2_ok:
+        ml = 1
+    elif not all_pr:
+        ml = 2
+    else:
+        ml = 3
+
+    recommendations = []
+    if ml < 1:
+        recommendations.append("Enforce MFA on all internet-facing, remote-access and privileged accounts for ML1")
+        recommendations.append("Disable legacy/basic authentication that bypasses MFA")
+    if ml < 2:
+        recommendations.append("Extend enforced MFA to all systems holding important data for ML2")
+    if ml < 3:
+        recommendations.append("Adopt phishing-resistant MFA (FIDO2 / security keys) everywhere for ML3")
+        recommendations.append("Retire SMS-based one-time passwords")
+
+    return {"maturity_level": ml, "recommendations": recommendations}
+
+
+def _score_app_control(result: dict) -> dict:
+    """
+    ML0 = no execution control on workstation user/temp folders
+    ML1 = execution control enforced on workstation user profile & temp folders
+    ML2 = ML1 + servers covered + Microsoft recommended block rules
+    ML3 = ML2 + driver control + annually-validated ruleset + central logging
+    """
+    checks = result.get("checks", [])
+    if not checks:
+        return {"maturity_level": 0, "recommendations": ["No application control data available"]}
+
+    by_id = {c.get("id"): c for c in checks}
+
+    def ok(cid, fallback=False):
+        c = by_id.get(cid)
+        return c["compliant"] if c else fallback
+
+    # Fallback generic signal for live mode where ids differ
+    any_enforced = any(c.get("enforcement") == "enforce" and c["compliant"] for c in checks)
+
+    ws_enforced = ok("ws_user_profiles", any_enforced) and ok("ws_temp", any_enforced)
+    srv_enforced = ok("srv_control")
+    block_rules = ok("ms_block_rules")
+    driver = ok("driver_control")
+    validated = ok("ruleset_validated", True)
+    logging_ok = ok("central_logging")
+
+    if not ws_enforced:
+        ml = 0
+    elif not (srv_enforced and block_rules):
+        ml = 1
+    elif not (driver and validated and logging_ok):
+        ml = 2
+    else:
+        ml = 3
+
+    recommendations = []
+    if ml < 1:
+        recommendations.append("Enforce application control in user profile and temp folders on workstations for ML1")
+        recommendations.append("Move any audit-only policies into enforcement mode")
+    if ml < 2:
+        recommendations.append("Extend application control to servers and apply Microsoft's recommended block rules for ML2")
+    if ml < 3:
+        recommendations.append("Enable driver control (vulnerable driver blocklist) for ML3")
+        recommendations.append("Validate the application control ruleset annually and centralise execution logs")
+
+    return {"maturity_level": ml, "recommendations": recommendations}
+
+
+def _score_user_hardening(result: dict) -> dict:
+    """
+    ML1 = tier-1 hardening complete (browsers block Flash/ads/Java, IE11 off, settings locked)
+    ML2 = ML1 + tier-2 (Office/PDF hardening, PowerShell & command-line logging)
+    ML3 = ML2 + tier-3 (Constrained Language Mode, legacy .NET removed, central logs)
+    """
+    tiers = result.get("tier_summary", {})
+    if not tiers:
+        return {"maturity_level": 0, "recommendations": ["No hardening data available"]}
+
+    def tier_ok(t):
+        b = tiers.get(t) or tiers.get(str(t))
+        return bool(b) and b["compliant"] == b["total"]
+
+    if not tier_ok(1):
+        ml = 0
+    elif not tier_ok(2):
+        ml = 1
+    elif not tier_ok(3):
+        ml = 2
+    else:
+        ml = 3
+
+    recommendations = []
+    if ml < 1:
+        recommendations.append("Harden web browsers: block Flash, ads and internet Java, disable IE11, lock security settings for ML1")
+    if ml < 2:
+        recommendations.append("Harden MS Office (block OLE/child processes) and PDF readers for ML2")
+        recommendations.append("Enable PowerShell module + script block logging and command-line process auditing")
+    if ml < 3:
+        recommendations.append("Enforce PowerShell Constrained Language Mode and remove legacy .NET for ML3")
+        recommendations.append("Forward all event logs to a central store")
+
+    return {"maturity_level": ml, "recommendations": recommendations}
+
+
 def _score_backup(result: dict) -> dict:
     """
     ML0 = no backups detected
@@ -240,10 +416,36 @@ def _score_backup(result: dict) -> dict:
 
 CONTROL_SCORERS = {
     "patch_assessment": ("Patch Applications", _score_patch),
-    "macro_hardening": ("Office Macro Hardening", _score_macro),
-    "admin_audit": ("Admin Privilege Audit", _score_admin),
-    "backup_status": ("Backup Status", _score_backup),
+    "os_patching": ("Patch Operating Systems", _score_os),
+    "mfa_auth": ("Multi-factor Authentication", _score_mfa),
+    "admin_audit": ("Restrict Admin Privileges", _score_admin),
+    "app_control": ("Application Control", _score_app_control),
+    "macro_hardening": ("Restrict Office Macros", _score_macro),
+    "user_hardening": ("User Application Hardening", _score_user_hardening),
+    "backup_status": ("Regular Backups", _score_backup),
 }
+
+# Canonical ASD Essential Eight controls, in official order, with the
+# mitigation-strategy grouping. Drives navigation, dashboards and reports.
+E8_CONTROLS = [
+    {"key": "patch_assessment", "title": "Patch Applications",         "group": "Prevent malware delivery & execution", "icon": "📦"},
+    {"key": "app_control",      "title": "Application Control",         "group": "Prevent malware delivery & execution", "icon": "🛑"},
+    {"key": "macro_hardening",  "title": "Restrict Office Macros",      "group": "Prevent malware delivery & execution", "icon": "📄"},
+    {"key": "user_hardening",   "title": "User Application Hardening",  "group": "Prevent malware delivery & execution", "icon": "🧩"},
+    {"key": "admin_audit",      "title": "Restrict Admin Privileges",  "group": "Limit the extent of incidents",        "icon": "🔑"},
+    {"key": "os_patching",      "title": "Patch Operating Systems",     "group": "Limit the extent of incidents",        "icon": "🖥️"},
+    {"key": "mfa_auth",         "title": "Multi-factor Authentication", "group": "Limit the extent of incidents",        "icon": "🔐"},
+    {"key": "backup_status",    "title": "Regular Backups",             "group": "Recover data & system availability",   "icon": "💾"},
+]
+
+CONTROL_ORDER = [c["key"] for c in E8_CONTROLS]
+
+
+def control_meta(key: str) -> dict:
+    for c in E8_CONTROLS:
+        if c["key"] == key:
+            return c
+    return {"key": key, "title": key.replace("_", " ").title(), "group": "", "icon": "•"}
 
 
 def calculate_maturity(results: list[dict]) -> dict:
@@ -363,6 +565,74 @@ def build_findings_table(results: list[dict], maturity: dict) -> list[dict]:
                     "current": r.get("backup_status", "unknown"),
                     "expected": "compliant",
                     "recommendation": "Ensure daily backups are running successfully",
+                })
+
+        elif module == "os_patching":
+            for s in r.get("systems", []):
+                if s.get("compliant"):
+                    continue
+                if not s.get("supported", True):
+                    sev = "CRITICAL"
+                elif s.get("critical_missing", 0) > 0:
+                    sev = "CRITICAL"
+                elif s.get("high_missing", 0) > 0:
+                    sev = "HIGH"
+                else:
+                    sev = "MEDIUM"
+                findings.append({
+                    "module": title,
+                    "severity": sev,
+                    "description": f"{s.get('hostname')} — {s.get('os_name')}",
+                    "current": ("Unsupported OS" if not s.get("supported", True)
+                                else f"{s.get('missing_patches', 0)} patch(es) behind"),
+                    "expected": "Supported & fully patched",
+                    "recommendation": (s["findings"][0] if s.get("findings")
+                                       else "Apply outstanding operating system patches"),
+                })
+
+        elif module == "mfa_auth":
+            for svc in r.get("services", []):
+                if svc.get("compliant"):
+                    continue
+                covered = svc.get("users_mfa", 0)
+                sev = "CRITICAL" if covered == 0 else "HIGH"
+                findings.append({
+                    "module": title,
+                    "severity": sev,
+                    "description": f"{svc.get('name')} — MFA gap",
+                    "current": f"{covered}/{svc.get('users_total', 0)} users, factor: {svc.get('strongest_factor', 'none')}",
+                    "expected": "All users, enforced, phishing-resistant",
+                    "recommendation": (svc["findings"][0] if svc.get("findings")
+                                       else "Enforce MFA for all users of this service"),
+                })
+
+        elif module == "app_control":
+            for c in r.get("checks", []):
+                if c.get("compliant"):
+                    continue
+                sev = "HIGH" if c.get("enforcement") in ("none", None) else "MEDIUM"
+                findings.append({
+                    "module": title,
+                    "severity": sev,
+                    "description": c.get("label", "Application control gap"),
+                    "current": (c.get("enforcement", "none") or "none").title(),
+                    "expected": "Enforced",
+                    "recommendation": c.get("detail", "Enforce application control"),
+                })
+
+        elif module == "user_hardening":
+            for c in r.get("checks", []):
+                if c.get("compliant"):
+                    continue
+                tier = c.get("tier", 1)
+                sev = {1: "HIGH", 2: "MEDIUM", 3: "LOW"}.get(tier, "MEDIUM")
+                findings.append({
+                    "module": title,
+                    "severity": sev,
+                    "description": c.get("label", "Hardening gap"),
+                    "current": c.get("detail", "Not hardened"),
+                    "expected": "Hardened",
+                    "recommendation": c.get("remediation", "Apply hardening configuration"),
                 })
 
     # Sort by severity

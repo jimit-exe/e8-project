@@ -1,0 +1,57 @@
+{
+  "scan_time": "2026-04-09T10:00:00Z",
+  "systems": [
+    {
+      "hostname": "DC01",
+      "os_name": "Windows Server 2019 Standard",
+      "os_version": "10.0.17763",
+      "role": "Domain Controller",
+      "internet_facing": false,
+      "supported": true,
+      "last_patched": "2026-04-01",
+      "latest_patch_available": "2026-04-08",
+      "missing_patches": 2,
+      "critical_missing": 0,
+      "high_missing": 1
+    },
+    {
+      "hostname": "WEB01",
+      "os_name": "Ubuntu 22.04.4 LTS",
+      "os_version": "22.04",
+      "role": "Web Server",
+      "internet_facing": true,
+      "supported": true,
+      "last_patched": "2026-03-10",
+      "latest_patch_available": "2026-04-07",
+      "missing_patches": 6,
+      "critical_missing": 1,
+      "high_missing": 2
+    },
+    {
+      "hostname": "APP02",
+      "os_name": "Windows Server 2022 Datacenter",
+      "os_version": "10.0.20348",
+      "role": "Application Server",
+      "internet_facing": false,
+      "supported": true,
+      "last_patched": "2026-04-07",
+      "latest_patch_available": "2026-04-08",
+      "missing_patches": 0,
+      "critical_missing": 0,
+      "high_missing": 0
+    },
+    {
+      "hostname": "LEGACY-FS",
+      "os_name": "Windows Server 2012 R2",
+      "os_version": "6.3.9600",
+      "role": "File Server",
+      "internet_facing": false,
+      "supported": false,
+      "last_patched": "2023-10-10",
+      "latest_patch_available": "2023-10-10",
+      "missing_patches": 0,
+      "critical_missing": 0,
+      "high_missing": 0
+    }
+  ]
+}

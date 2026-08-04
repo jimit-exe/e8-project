@@ -1,8 +1,12 @@
-flask==3.0.3
-requests==2.32.3
-reportlab==4.2.2
-python-dotenv==1.0.1
-Werkzeug==3.0.3
+flask>=3.0
+requests>=2.31
+reportlab>=4.0
+python-dotenv>=1.0
+Werkzeug>=3.0
 packaging>=23.0
+
+# Dev / test
+pytest>=8.0
+
 # Optional: pywin32 — required for Windows-specific live checks
 # pip install pywin32

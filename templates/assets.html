@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Asset Inventory — E8 Audit{% endblock %}
+{% block topbar %}🗄️ Asset Inventory{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Asset Inventory</h1>
+  <p class="subtitle">Track the systems in scope for your Essential Eight assessment.</p>
+</div>
+
+<div class="card" style="margin-bottom:1.5rem;">
+  <div class="card-title">Add asset</div>
+  <form method="post" action="/assets" class="inline-form">
+    <div class="form-row" style="min-width:180px;">
+      <label>Name / hostname</label>
+      <input type="text" name="name" required placeholder="e.g. WEB01"/>
+    </div>
+    <div class="form-row">
+      <label>Type</label>
+      <select name="asset_type">
+        <option>Workstation</option><option>Server</option><option>Domain Controller</option>
+        <option>Network Device</option><option>Cloud Service</option><option>Mobile Device</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>Environment</label>
+      <select name="environment">
+        <option>Production</option><option>Staging</option><option>Development</option><option>Test</option>
+      </select>
+    </div>
+    <div class="form-row" style="min-width:150px;">
+      <label>Operating system</label>
+      <input type="text" name="os_name" placeholder="e.g. Windows 11"/>
+    </div>
+    <div class="form-row" style="min-width:130px;">
+      <label>Owner</label>
+      <input type="text" name="owner" placeholder="Team / person"/>
+    </div>
+    <button class="btn btn-primary" type="submit">Add</button>
+  </form>
+</div>
+
+{% if assets %}
+<div class="table-wrap">
+<table class="data-table">
+  <thead><tr>
+    <th>Name</th><th>Type</th><th>Environment</th><th>Operating System</th><th>Owner</th><th>Added</th><th></th>
+  </tr></thead>
+  <tbody>
+    {% for a in assets %}
+    <tr>
+      <td><strong>{{ a.name }}</strong>{% if a.notes %}<br/><span class="text-muted" style="font-size:0.75em">{{ a.notes }}</span>{% endif %}</td>
+      <td><span class="group-badge">{{ a.asset_type }}</span></td>
+      <td>{{ a.environment }}</td>
+      <td>{{ a.os_name or '—' }}</td>
+      <td>{{ a.owner or '—' }}</td>
+      <td>{{ (a.created_at or '')[:10] }}</td>
+      <td>
+        <form method="post" action="/assets/{{ a.id }}/delete" onsubmit="return confirm('Remove this asset?')">
+          <button class="btn btn-danger btn-sm" type="submit">Remove</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="card empty"><div class="big">🗄️</div>No assets yet. Add your first system above.</div>
+{% endif %}
+{% endblock %}

@@ -12,7 +12,7 @@ import subprocess
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
-from config import DEMO_MODE, IS_WINDOWS, IS_LINUX, RESTORE_TESTED_DAYS
+from config import DEMO_MODE, IS_WINDOWS, IS_LINUX, IS_MACOS, RESTORE_TESTED_DAYS
 
 logger = logging.getLogger(__name__)
 
@@ -217,6 +217,70 @@ def _extract_syslog_timestamp(line: str) -> str | None:
 
 
 # ---------------------------------------------------------------------------
+# macOS checks — Time Machine
+# ---------------------------------------------------------------------------
+
+def _check_macos_backup() -> dict:
+    """Query Time Machine state via tmutil."""
+    last_success = None
+    restore_points = 0
+
+    # Is Time Machine configured at all? (No Full Disk Access needed for this.)
+    try:
+        dest = subprocess.run(
+            ["tmutil", "destinationinfo"],
+            capture_output=True, text=True, shell=False, timeout=30,
+        )
+        if "no destinations configured" in (dest.stdout + dest.stderr).lower():
+            # Genuinely no backups configured — report as not detected.
+            return _build_result(None, None, 0)
+    except Exception as exc:
+        logger.warning("tmutil destinationinfo failed: %s", exc)
+
+    # Most recent completed backup (requires Full Disk Access to read).
+    try:
+        result = subprocess.run(
+            ["tmutil", "latestbackup"],
+            capture_output=True, text=True, shell=False, timeout=60,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            last_success = _parse_tm_backup_date(result.stdout.strip())
+    except Exception as exc:
+        logger.warning("tmutil latestbackup failed: %s", exc)
+
+    # Count available restore points.
+    try:
+        result = subprocess.run(
+            ["tmutil", "listbackups"],
+            capture_output=True, text=True, shell=False, timeout=60,
+        )
+        if result.returncode == 0:
+            restore_points = sum(1 for ln in result.stdout.splitlines() if ln.strip())
+    except Exception as exc:
+        logger.warning("tmutil listbackups failed: %s", exc)
+
+    return _build_result(last_success, None, restore_points)
+
+
+def _parse_tm_backup_date(path: str) -> str | None:
+    """Extract the ISO timestamp from a Time Machine backup path.
+
+    Paths end in a component like `2024-06-01-120000` (or `...-120000.backup`).
+    """
+    match = re.search(r"(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})(\d{2})", path)
+    if match:
+        try:
+            dt = datetime.strptime(
+                f"{match.group(1)} {match.group(2)}:{match.group(3)}:{match.group(4)}",
+                "%Y-%m-%d %H:%M:%S",
+            )
+            return dt.replace(tzinfo=timezone.utc).isoformat()
+        except ValueError:
+            pass
+    return None
+
+
+# ---------------------------------------------------------------------------
 # Common result builder
 # ---------------------------------------------------------------------------
 
@@ -283,6 +347,8 @@ def run() -> dict:
                 backup_data = _check_windows_backup()
             elif IS_LINUX:
                 backup_data = _check_linux_backup()
+            elif IS_MACOS:
+                backup_data = _check_macos_backup()
             else:
                 raise RuntimeError(f"No backup check available for {os.name}")
             mode_used = "live"

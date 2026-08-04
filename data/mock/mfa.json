@@ -1,0 +1,10 @@
+{
+  "scan_time": "2026-04-09T10:00:00Z",
+  "services": [
+    {"name": "Microsoft 365 / Entra ID", "category": "internet_facing", "users_total": 42, "users_mfa": 42, "mfa_enforced": true, "strongest_factor": "phishing_resistant", "notes": "FIDO2 security keys + Microsoft Authenticator (number matching)"},
+    {"name": "VPN (Remote Access)", "category": "remote_access", "users_total": 18, "users_mfa": 18, "mfa_enforced": true, "strongest_factor": "totp", "notes": "TOTP via authenticator app"},
+    {"name": "Privileged / Admin accounts", "category": "privileged", "users_total": 5, "users_mfa": 5, "mfa_enforced": true, "strongest_factor": "phishing_resistant", "notes": "Hardware tokens required for all admins"},
+    {"name": "Line-of-business App (CRM)", "category": "important_data", "users_total": 30, "users_mfa": 21, "mfa_enforced": false, "strongest_factor": "sms", "notes": "SMS OTP, not enforced for all users"},
+    {"name": "Legacy Email (IMAP/POP)", "category": "internet_facing", "users_total": 12, "users_mfa": 0, "mfa_enforced": false, "strongest_factor": "none", "notes": "Basic auth still enabled — no MFA possible"}
+  ]
+}

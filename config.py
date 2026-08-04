@@ -24,7 +24,15 @@ DEMO_MODE = E8_MODE == "demo"
 # ---------------------------------------------------------------------------
 IS_WINDOWS = platform.system() == "Windows"
 IS_LINUX = platform.system() == "Linux"
-OS_INFO = f"{platform.system()} {platform.release()}"
+IS_MACOS = platform.system() == "Darwin"
+
+if IS_MACOS:
+    # platform.release() on macOS returns the Darwin kernel version (e.g. 25.5.0),
+    # which is not what users recognise. Report the marketing version instead.
+    _mac_ver = platform.mac_ver()[0]
+    OS_INFO = f"macOS {_mac_ver}" if _mac_ver else "macOS"
+else:
+    OS_INFO = f"{platform.system()} {platform.release()}"
 
 # ---------------------------------------------------------------------------
 # NVD API
@@ -61,10 +69,26 @@ os.makedirs(REPORT_OUTPUT_DIR, exist_ok=True)
 
 DATA_DIR = os.path.join(BASE_DIR, "data")
 
+# SQLite database — scan history, remediation register, settings, assets
+DB_PATH = os.getenv("DB_PATH", os.path.join(DATA_DIR, "e8_audit.db"))
+
 # ---------------------------------------------------------------------------
 # Backup compliance thresholds
 # ---------------------------------------------------------------------------
 RESTORE_TESTED_DAYS = int(os.getenv("RESTORE_TESTED_DAYS", "90"))
+
+# ---------------------------------------------------------------------------
+# Web server bind address
+# ---------------------------------------------------------------------------
+HOST = os.getenv("HOST", "127.0.0.1")
+
+# macOS reserves port 5000 for the AirPlay Receiver (ControlCenter/AirTunes),
+# which answers with HTTP 403 and makes the app look dead. Default to 5001 there.
+_DEFAULT_PORT = 5001 if IS_MACOS else 5000
+try:
+    PORT = int(os.getenv("PORT", str(_DEFAULT_PORT)))
+except ValueError:
+    PORT = _DEFAULT_PORT
 
 # ---------------------------------------------------------------------------
 # Organisation name (shown on reports)

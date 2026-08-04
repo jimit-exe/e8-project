@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Settings — E8 Audit{% endblock %}
+{% block topbar %}⚙️ Settings{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Settings</h1>
+  <p class="subtitle">Configuration is stored in the database and takes effect on the next scan.</p>
+</div>
+
+<form method="post" action="/settings">
+  <div class="card" style="margin-bottom:1.25rem;">
+    <div class="card-title">Organisation</div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label for="org_name">Organisation name</label>
+        <input type="text" id="org_name" name="org_name" value="{{ settings.org_name }}"/>
+        <span class="hint">Shown on the dashboard and exported reports.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.25rem;">
+    <div class="card-title">Restrict Admin Privileges</div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label for="admin_whitelist">Admin whitelist</label>
+        <input type="text" id="admin_whitelist" name="admin_whitelist" value="{{ settings.admin_whitelist }}"/>
+        <span class="hint">Comma-separated usernames permitted to hold administrative privileges.</span>
+      </div>
+      <div class="form-row">
+        <label for="stale_days">Stale account threshold (days)</label>
+        <input type="number" id="stale_days" name="stale_days" value="{{ settings.stale_days }}" min="1" max="3650"/>
+        <span class="hint">Admin accounts unused beyond this are flagged as stale.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.25rem;">
+    <div class="card-title">Backups</div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label for="restore_tested_days">Restore-test window (days)</label>
+        <input type="number" id="restore_tested_days" name="restore_tested_days" value="{{ settings.restore_tested_days }}" min="1" max="365"/>
+        <span class="hint">Restore tests older than this stop counting toward ML3.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.25rem;">
+    <div class="card-title">Appearance & Behaviour</div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label for="theme">Theme</label>
+        <select id="theme" name="theme">
+          <option value="dark"  {{ 'selected' if settings.theme=='dark' }}>Dark</option>
+          <option value="light" {{ 'selected' if settings.theme=='light' }}>Light</option>
+        </select>
+      </div>
+      <div class="form-row checkbox-row">
+        <input type="checkbox" id="auto_save_scans" name="auto_save_scans" {{ 'checked' if settings.auto_save_scans=='true' }}/>
+        <label for="auto_save_scans" style="margin:0;">Automatically save every scan to history</label>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn btn-primary" type="submit">Save settings</button>
+</form>
+
+<div class="info-box" style="margin-top:1.5rem;">
+  Environment variables (<code>E8_MODE</code>, <code>NVD_API_KEY</code>, <code>SECRET_KEY</code>) are still read
+  from <code>.env</code> at startup and act as defaults. Values set here override them at runtime.
+</div>
+{% endblock %}

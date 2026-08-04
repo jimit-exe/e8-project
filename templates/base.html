@@ -1,35 +1,94 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{{ theme | default('dark') }}">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>{% block title %}E8 Audit{% endblock %}</title>
+  <script>
+    // Apply persisted theme before paint to avoid a flash
+    (function () {
+      try {
+        var t = localStorage.getItem("e8-theme");
+        if (t) document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+  <script src="{{ url_for('static', filename='js/scan.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
 </head>
 <body>
-  <nav class="navbar">
-    <a class="nav-brand" href="/">E8 Audit</a>
-    <span class="mode-badge mode-{{ e8_mode | default('demo') }}">{{ (e8_mode | default('demo')) | upper }} MODE</span>
-    <div class="nav-links">
-      <a href="/">Dashboard</a>
-      <a href="/module/patch_assessment">Patches</a>
-      <a href="/module/macro_hardening">Macros</a>
-      <a href="/module/admin_audit">Admins</a>
-      <a href="/module/backup_status">Backups</a>
-      <a href="/report/html" target="_blank">HTML Report</a>
-      <a href="/report/pdf">PDF Report</a>
+  {% set path = request.path %}
+  <div class="app">
+    <div class="scrim" id="scrim" onclick="toggleMenu()"></div>
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="/">
+        <span class="brand-logo">E8</span>
+        <span>
+          <span class="brand-name">E8 Audit</span><br/>
+          <span class="brand-sub">Essential Eight</span>
+        </span>
+      </a>
+
+      <a class="nav-item {{ 'active' if path == '/' }}" href="/">
+        <span class="nav-icon">📊</span> Dashboard
+      </a>
+      <a class="nav-item {{ 'active' if path.startswith('/remediation') }}" href="/remediation">
+        <span class="nav-icon">✅</span> Remediation
+        {% if rem_stats and rem_stats.outstanding %}<span class="nav-badge">{{ rem_stats.outstanding }}</span>{% endif %}
+      </a>
+      <a class="nav-item {{ 'active' if path.startswith('/history') or path.startswith('/scan') }}" href="/history">
+        <span class="nav-icon">📈</span> Scan History
+      </a>
+      <a class="nav-item {{ 'active' if path.startswith('/assets') }}" href="/assets">
+        <span class="nav-icon">🗄️</span> Asset Inventory
+      </a>
+
+      <div class="nav-section">Controls</div>
+      {% for c in e8_controls %}
+        <a class="nav-item {{ 'active' if path == '/module/' + c.key }}" href="/module/{{ c.key }}">
+          <span class="nav-icon">{{ c.icon }}</span> {{ c.title }}
+        </a>
+      {% endfor %}
+
+      <div class="sidebar-foot">
+        <a class="nav-item {{ 'active' if path.startswith('/settings') }}" href="/settings">
+          <span class="nav-icon">⚙️</span> Settings
+        </a>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="menu-toggle" onclick="toggleMenu()" aria-label="Menu">☰</button>
+        <span class="topbar-title">{% block topbar %}{% endblock %}</span>
+        <div class="topbar-spacer"></div>
+        <span class="mode-indicator mode-{{ e8_mode | default('demo') }}">{{ (e8_mode | default('demo')) | upper }} MODE</span>
+        <button class="icon-btn" onclick="toggleTheme()" title="Toggle theme" aria-label="Toggle theme" id="themeBtn">◐</button>
+      </header>
+
+      <main class="content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="toast-wrap" data-autoflash>
+              {% for cat, msg in messages %}
+                <div class="toast {{ cat }}">{{ msg }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="footer">
+        E8 Audit &mdash; ASD Essential Eight Maturity Model &middot; {{ org_name }} &middot; &copy; {{ now_year }}
+      </footer>
     </div>
-  </nav>
+  </div>
 
-  <main class="container">
-    {% block content %}{% endblock %}
-  </main>
-
-  <footer class="footer">
-    Essential Eight Compliance Checker &mdash; ASD E8 Maturity Model
-  </footer>
-
-  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+  <div class="toast-wrap" id="toastWrap"></div>
 </body>
 </html>

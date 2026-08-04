@@ -1,0 +1,70 @@
+{% extends layout|default("base.html") %}
+{% block title %}Multi-factor Authentication — E8 Audit{% endblock %}
+{% block topbar %}{{ meta.icon }} Multi-factor Authentication{% endblock %}
+
+{% set factor_labels = {'none':'None','sms':'SMS OTP','email':'Email OTP','totp':'Authenticator (TOTP)','push':'Push','phishing_resistant':'Phishing-resistant'} %}
+{% set cat_labels = {'internet_facing':'Internet-facing','remote_access':'Remote access','privileged':'Privileged','important_data':'Important data'} %}
+
+{% block content %}
+<div class="page-header">
+  <a class="back-link" href="/">← Dashboard</a>
+  <h1>{{ result.title }}</h1>
+  <p class="subtitle">Scanned {{ result.scan_time[:19] | replace('T',' ') }}
+    {% if maturity %}<span class="ml-badge-sm ml-{{ maturity.maturity_level }}">ML{{ maturity.maturity_level }}</span>{% endif %}
+    {% if result.demo %}<span class="pill">demo data</span>{% endif %}
+  </p>
+</div>
+
+<div class="stat-row">
+  <div class="stat-card {% if result.score >= 80 %}score-good{% elif result.score >= 50 %}score-warning{% else %}score-bad{% endif %}">
+    <div class="stat-value">{{ result.score }}%</div><div class="stat-label">Compliance Score</div>
+  </div>
+  <div class="stat-card"><div class="stat-value">{{ result.total }}</div><div class="stat-label">Services</div></div>
+  <div class="stat-card score-good"><div class="stat-value">{{ result.compliant }}</div><div class="stat-label">Fully Covered</div></div>
+  <div class="stat-card score-bad"><div class="stat-value">{{ result.non_compliant }}</div><div class="stat-label">MFA Gaps</div></div>
+</div>
+
+{% if maturity and maturity.recommendations %}
+<div class="recommendations">
+  <h3>Recommendations to reach ML{{ maturity.maturity_level + 1 if maturity.maturity_level < 3 else 3 }}</h3>
+  <ul>{% for rec in maturity.recommendations %}<li>{{ rec }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<h2>Authentication Services</h2>
+<div class="table-wrap">
+<table class="data-table">
+  <thead><tr>
+    <th>Service</th><th>Category</th><th>MFA Coverage</th><th>Enforced</th><th>Strongest Factor</th><th>Status</th>
+  </tr></thead>
+  <tbody>
+    {% for s in result.services %}
+    <tr class="{% if not s.compliant %}row-fail{% endif %}">
+      <td><strong>{{ s.name }}</strong><br/><span class="text-muted" style="font-size:0.75em">{{ s.notes }}</span></td>
+      <td><span class="group-badge">{{ cat_labels.get(s.category, s.category) }}</span></td>
+      <td>
+        {{ s.users_mfa }}/{{ s.users_total }}
+        <div class="score-bar-bg" style="margin-top:4px;width:80px;">
+          <div class="score-bar {% if s.coverage_pct >= 100 %}bar-good{% elif s.coverage_pct >= 50 %}bar-warning{% else %}bar-bad{% endif %}" style="width:{{ s.coverage_pct }}%"></div>
+        </div>
+      </td>
+      <td>{% if s.mfa_enforced %}<span class="status-pass">Yes</span>{% else %}<span class="status-fail">No</span>{% endif %}</td>
+      <td>
+        {% set rank = s.factor_rank %}
+        <span class="sev-badge {% if rank>=3 %}sev-low{% elif rank>=2 %}sev-medium{% elif rank>=1 %}sev-high{% else %}sev-critical{% endif %}">
+          {{ factor_labels.get(s.strongest_factor, s.strongest_factor) }}
+        </span>
+      </td>
+      <td>{% if s.compliant %}<span class="status-pass">Compliant</span>{% else %}<span class="status-fail">Gap</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<div class="info-box">
+  <strong>E8 requirement:</strong> MFA on internet-facing services, remote access and privileged accounts (ML1),
+  extended to systems holding important data (ML2), using <strong>phishing-resistant</strong> MFA such as FIDO2
+  security keys everywhere (ML3). Legacy/basic authentication that bypasses MFA must be disabled.
+</div>
+{% endblock %}

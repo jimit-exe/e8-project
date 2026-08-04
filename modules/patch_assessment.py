@@ -15,7 +15,7 @@ from datetime import datetime, timezone, timedelta
 
 import requests
 
-from config import DEMO_MODE, NVD_API_KEY, CACHE_DIR, IS_WINDOWS, IS_LINUX, OS_INFO
+from config import DEMO_MODE, NVD_API_KEY, CACHE_DIR, IS_WINDOWS, IS_LINUX, IS_MACOS, OS_INFO
 
 logger = logging.getLogger(__name__)
 
@@ -25,8 +25,13 @@ CACHE_TTL = timedelta(hours=24)
 
 SEVERITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "NONE": 4}
 
-# Rate limiting: 5 req / 30s without key, 50 req / 30s with key
-_REQUEST_DELAY = 1.0 if not NVD_API_KEY else 0.6
+# NVD public rate limits: ~5 requests / rolling 30s without an API key
+# (one every ~6s) and ~50 / 30s with a key (~0.6s apart). The previous 1.0s
+# delay was far too aggressive for the keyless case and earned HTTP 429
+# ("too many requests"), so pace to the documented limits.
+_REQUEST_DELAY = 0.6 if NVD_API_KEY else 6.0
+_MAX_RETRIES = 3          # retries on a 429 before giving up on a keyword
+_MAX_BACKOFF = 30.0       # cap any single back-off wait (seconds)
 _last_request_time = 0.0
 
 
@@ -80,30 +85,65 @@ def _rate_limit():
     _last_request_time = time.time()
 
 
+def _retry_after_seconds(resp, attempt: int) -> float:
+    """How long to wait after a 429 — honour Retry-After, else exponential back-off."""
+    header = resp.headers.get("Retry-After")
+    if header:
+        try:
+            return min(float(header), _MAX_BACKOFF)
+        except ValueError:
+            pass
+    return min(_REQUEST_DELAY * (2 ** attempt), _MAX_BACKOFF)
+
+
 def _query_nvd(keyword: str) -> list[dict]:
-    """Search NVD for CVEs matching a software keyword. Returns list of CVE dicts."""
+    """Search NVD for CVEs matching a software keyword. Returns list of CVE dicts.
+
+    Respects NVD rate limits and retries with back-off on HTTP 429 rather than
+    hammering the API (which is what produced the "too many requests" errors).
+    """
     cached = _read_cache(keyword)
     if cached is not None:
         logger.info("NVD cache hit for '%s'", keyword)
         return cached
 
-    headers = {}
-    if NVD_API_KEY:
-        headers["apiKey"] = NVD_API_KEY
+    headers = {"apiKey": NVD_API_KEY} if NVD_API_KEY else {}
 
-    _rate_limit()
+    vulns = None
+    for attempt in range(_MAX_RETRIES):
+        _rate_limit()
+        try:
+            resp = requests.get(
+                NVD_BASE,
+                params={"keywordSearch": keyword, "resultsPerPage": 20},
+                headers=headers,
+                timeout=30,
+            )
+        except requests.RequestException as exc:
+            wait = min(_REQUEST_DELAY * (2 ** attempt), _MAX_BACKOFF)
+            logger.warning("NVD request error for '%s' (attempt %d/%d): %s — retrying in %.0fs",
+                           keyword, attempt + 1, _MAX_RETRIES, exc, wait)
+            time.sleep(wait)
+            continue
 
-    try:
-        resp = requests.get(
-            NVD_BASE,
-            params={"keywordSearch": keyword, "resultsPerPage": 20},
-            headers=headers,
-            timeout=30,
-        )
-        resp.raise_for_status()
-        vulns = resp.json().get("vulnerabilities", [])
-    except Exception as exc:
-        logger.error("NVD API query failed for '%s': %s", keyword, exc)
+        if resp.status_code == 429:
+            wait = _retry_after_seconds(resp, attempt)
+            logger.warning("NVD rate-limited (429) for '%s' (attempt %d/%d) — backing off %.0fs",
+                           keyword, attempt + 1, _MAX_RETRIES, wait)
+            time.sleep(wait)
+            continue
+
+        try:
+            resp.raise_for_status()
+            vulns = resp.json().get("vulnerabilities", [])
+            break
+        except Exception as exc:  # noqa: BLE001
+            logger.error("NVD API query failed for '%s': %s", keyword, exc)
+            return []
+
+    if vulns is None:
+        logger.error("NVD still rate-limited for '%s' after %d attempts; skipping",
+                     keyword, _MAX_RETRIES)
         return []
 
     cves = []
@@ -238,6 +278,54 @@ def _get_installed_linux() -> list[tuple]:
     return software
 
 
+def _get_installed_macos() -> list[tuple]:
+    """Enumerate installed apps on macOS from .app bundles, plus Homebrew formulae."""
+    import glob
+    import plistlib
+
+    software: list[tuple] = []
+    seen: set[str] = set()
+
+    app_dirs = ["/Applications", "/System/Applications",
+                os.path.expanduser("~/Applications")]
+    for app_dir in app_dirs:
+        for app_path in glob.glob(os.path.join(app_dir, "*.app")):
+            plist_path = os.path.join(app_path, "Contents", "Info.plist")
+            if not os.path.exists(plist_path):
+                continue
+            try:
+                with open(plist_path, "rb") as f:
+                    plist = plistlib.load(f)
+            except Exception:
+                continue
+            name = (plist.get("CFBundleName")
+                    or os.path.splitext(os.path.basename(app_path))[0])
+            version = (plist.get("CFBundleShortVersionString")
+                       or plist.get("CFBundleVersion"))
+            if name and version and name not in seen:
+                seen.add(name)
+                software.append((str(name).strip(), str(version).strip()))
+
+    # Homebrew formulae (best-effort — brew may not be installed)
+    try:
+        result = subprocess.run(
+            ["brew", "list", "--versions", "--formula"],
+            capture_output=True, text=True, shell=False, timeout=30,
+        )
+        if result.returncode == 0:
+            for line in result.stdout.splitlines():
+                parts = line.split()
+                if len(parts) >= 2 and parts[0] not in seen:
+                    seen.add(parts[0])
+                    software.append((parts[0], parts[1]))
+    except FileNotFoundError:
+        pass
+    except Exception as exc:
+        logger.warning("brew enumeration failed: %s", exc)
+
+    return software
+
+
 def _version_matches_cpe(installed_version: str, cve: dict) -> bool:
     """Simple heuristic: check if the installed version might be affected."""
     patched = cve.get("patched_version")
@@ -255,13 +343,18 @@ def _version_matches_cpe(installed_version: str, cve: dict) -> bool:
 # Main entry point
 # ---------------------------------------------------------------------------
 
-def run() -> dict:
+def run(progress_cb=None) -> dict:
+    """Run the patch assessment.
+
+    ``progress_cb`` is an optional ``callable(done, total, message)`` used by the
+    background job runner to report live progress while NVD is being queried.
+    """
     scan_time = datetime.now(timezone.utc).isoformat()
     mode_used = "demo"
 
     if not DEMO_MODE:
         try:
-            packages = _run_live()
+            packages = _run_live(progress_cb)
             mode_used = "live"
         except Exception as exc:
             logger.warning("Live patch scan failed, falling back to demo: %s", exc)
@@ -302,12 +395,17 @@ def run() -> dict:
     }
 
 
-def _run_live() -> list[dict]:
-    """Perform a live scan: enumerate software, query NVD."""
+def _run_live(progress_cb=None) -> list[dict]:
+    """Perform a live scan: enumerate software, query NVD.
+
+    Reports progress via ``progress_cb(done, total, message)`` if provided.
+    """
     if IS_WINDOWS:
         installed = _get_installed_windows()
     elif IS_LINUX:
         installed = _get_installed_linux()
+    elif IS_MACOS:
+        installed = _get_installed_macos()
     else:
         raise RuntimeError(f"Unsupported platform: {platform.system()}")
 
@@ -317,8 +415,12 @@ def _run_live() -> list[dict]:
     logger.info("Found %d installed packages, querying NVD...", len(installed))
 
     # Limit to first 50 to stay within reasonable API usage
+    subset = installed[:50]
+    total = len(subset)
     packages = []
-    for name, version in installed[:50]:
+    for i, (name, version) in enumerate(subset):
+        if progress_cb:
+            progress_cb(i, total, name)
         cves = _query_nvd(name)
         matching_cves = [c for c in cves if _version_matches_cpe(version, c)]
 
@@ -335,6 +437,9 @@ def _run_live() -> list[dict]:
             ),
         }
         packages.append(pkg)
+
+    if progress_cb:
+        progress_cb(total, total, "done")
 
     return packages
 

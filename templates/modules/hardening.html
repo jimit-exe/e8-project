@@ -1,0 +1,63 @@
+{% extends layout|default("base.html") %}
+{% block title %}User Application Hardening — E8 Audit{% endblock %}
+{% block topbar %}{{ meta.icon }} User Application Hardening{% endblock %}
+
+{% set tier_names = {1:'Tier 1 — Browser hardening (≈ML1)', 2:'Tier 2 — Office / PDF / logging (≈ML2)', 3:'Tier 3 — Advanced hardening (≈ML3)'} %}
+
+{% block content %}
+<div class="page-header">
+  <a class="back-link" href="/">← Dashboard</a>
+  <h1>{{ result.title }}</h1>
+  <p class="subtitle">Scanned {{ result.scan_time[:19] | replace('T',' ') }}
+    {% if maturity %}<span class="ml-badge-sm ml-{{ maturity.maturity_level }}">ML{{ maturity.maturity_level }}</span>{% endif %}
+    {% if result.demo %}<span class="pill">demo data</span>{% endif %}
+  </p>
+</div>
+
+<div class="stat-row">
+  <div class="stat-card {% if result.score >= 80 %}score-good{% elif result.score >= 50 %}score-warning{% else %}score-bad{% endif %}">
+    <div class="stat-value">{{ result.score }}%</div><div class="stat-label">Compliance Score</div>
+  </div>
+  <div class="stat-card"><div class="stat-value">{{ result.total }}</div><div class="stat-label">Checks</div></div>
+  <div class="stat-card score-good"><div class="stat-value">{{ result.compliant }}</div><div class="stat-label">Hardened</div></div>
+  <div class="stat-card score-bad"><div class="stat-value">{{ result.non_compliant }}</div><div class="stat-label">Gaps</div></div>
+</div>
+
+{% if maturity and maturity.recommendations %}
+<div class="recommendations">
+  <h3>Recommendations to reach ML{{ maturity.maturity_level + 1 if maturity.maturity_level < 3 else 3 }}</h3>
+  <ul>{% for rec in maturity.recommendations %}<li>{{ rec }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+{% for tier in [1, 2, 3] %}
+  {% set tier_checks = result.checks | selectattr('tier','equalto',tier) | list %}
+  {% if tier_checks %}
+  {% set ts = result.tier_summary.get(tier) or result.tier_summary.get(tier|string) %}
+  <h2 style="margin-top:1.5rem;">{{ tier_names[tier] }}
+    {% if ts %}<span class="pill">{{ ts.compliant }}/{{ ts.total }} hardened</span>{% endif %}
+  </h2>
+  <div class="check-list">
+    {% for c in tier_checks %}
+    <div class="check-item {% if c.compliant %}check-pass{% else %}check-fail{% endif %}">
+      <div class="check-icon">{{ "✓" if c.compliant else "✗" }}</div>
+      <div class="check-body">
+        <div class="check-label">{{ c.label }}</div>
+        <div class="check-detail">{{ c.detail }}</div>
+        {% if not c.compliant %}<div class="check-meta">→ {{ c.remediation }}</div>{% endif %}
+      </div>
+      <div class="check-status">
+        {% if c.compliant %}<span class="status-pass">Hardened</span>{% else %}<span class="status-fail">Gap</span>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endfor %}
+
+<div class="info-box">
+  <strong>E8 requirement:</strong> Configure user applications to reduce their attack surface — block
+  Flash/ads/Java and disable IE11 (ML1), harden Office &amp; PDF readers and enable PowerShell / command-line
+  logging (ML2), and enforce Constrained Language Mode, remove legacy .NET and centralise logs (ML3).
+</div>
+{% endblock %}

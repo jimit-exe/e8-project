@@ -1,0 +1,19 @@
+{
+  "scan_time": "2026-04-09T10:00:00Z",
+  "checks": [
+    {"id": "browser_flash", "label": "Web browsers block Adobe Flash", "tier": 1, "compliant": true, "detail": "Flash removed from all browsers", "remediation": "Uninstall Adobe Flash and block via browser policy"},
+    {"id": "browser_ads", "label": "Web browsers block web advertisements", "tier": 1, "compliant": true, "detail": "Ad-blocking enforced via managed browser policy", "remediation": "Deploy ad-blocking via browser policy"},
+    {"id": "browser_java", "label": "Web browsers block Java from the internet", "tier": 1, "compliant": true, "detail": "Java web plugin disabled", "remediation": "Disable Java browser plugin via policy"},
+    {"id": "browser_settings_locked", "label": "Browser security settings cannot be changed by users", "tier": 1, "compliant": false, "detail": "Users can override security settings in Chrome", "remediation": "Lock browser security settings via GPO / MDM"},
+    {"id": "ie11_disabled", "label": "Internet Explorer 11 disabled or removed", "tier": 1, "compliant": true, "detail": "IE11 disabled via Feature policy", "remediation": "Disable or remove Internet Explorer 11"},
+    {"id": "office_ole", "label": "MS Office blocks OLE object activation", "tier": 2, "compliant": false, "detail": "OLE packager objects not blocked", "remediation": "Block OLE object activation via Office policy"},
+    {"id": "office_child_process", "label": "MS Office prevented from creating child processes", "tier": 2, "compliant": false, "detail": "ASR rule not enabled", "remediation": "Enable ASR rule: block Office child process creation"},
+    {"id": "pdf_hardened", "label": "PDF software hardened (JavaScript disabled)", "tier": 2, "compliant": true, "detail": "Acrobat Reader JavaScript disabled via policy", "remediation": "Disable JavaScript in PDF reader via policy"},
+    {"id": "ps_module_logging", "label": "PowerShell module logging enabled", "tier": 2, "compliant": true, "detail": "Module logging enabled via GPO", "remediation": "Enable PowerShell module logging via GPO"},
+    {"id": "ps_scriptblock_logging", "label": "PowerShell script block logging enabled", "tier": 2, "compliant": false, "detail": "Script block logging not enabled", "remediation": "Enable PowerShell script block logging via GPO"},
+    {"id": "cmdline_logging", "label": "Command-line process creation events logged", "tier": 2, "compliant": true, "detail": "Event 4688 with command line auditing enabled", "remediation": "Enable command-line process auditing (Event 4688)"},
+    {"id": "ps_constrained", "label": "PowerShell Constrained Language Mode enforced", "tier": 3, "compliant": false, "detail": "Full Language Mode still in use", "remediation": "Enforce Constrained Language Mode via WDAC"},
+    {"id": "dotnet_35_removed", "label": ".NET Framework 3.5 (and 2.0/3.0) removed", "tier": 3, "compliant": false, "detail": ".NET 3.5 still present on some workstations", "remediation": "Remove legacy .NET Framework 3.5"},
+    {"id": "logs_central", "label": "Event logs forwarded to a central store", "tier": 3, "compliant": true, "detail": "WEF forwarding to SIEM", "remediation": "Forward event logs to a central SIEM"}
+  ]
+}

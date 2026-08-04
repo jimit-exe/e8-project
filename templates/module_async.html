@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ meta.title }} — E8 Audit{% endblock %}
+{% block topbar %}{{ meta.icon }} {{ meta.title }}{% endblock %}
+
+{% block content %}
+{#
+  Vue controls this subtree. It starts a background scan job, shows live
+  progress, then injects the rendered results fragment. Vue uses [[ ]] as its
+  delimiters (set in scan.js) so it doesn't collide with Jinja's {{ }}.
+#}
+<div id="moduleApp" data-module="{{ module_name }}">
+
+  <!-- Loading / progress + error states (shown until results are ready) -->
+  <div v-show="status !== 'done'">
+    <div class="page-header">
+      <a class="back-link" href="/">&larr; Dashboard</a>
+      <h1>{{ meta.icon }} {{ meta.title }}</h1>
+      <p class="subtitle">{{ meta.description | default('Live assessment') }}</p>
+    </div>
+
+    <div v-show="status !== 'error'" class="scan-progress">
+      <div class="scan-progress-head">
+        <span class="spinner" aria-hidden="true"></span>
+        <div>
+          <strong>Running assessment…</strong>
+          <p class="text-muted scan-progress-msg">[[ message || 'Starting scan…' ]]</p>
+        </div>
+      </div>
+
+      <div class="progress-bar" role="progressbar" :aria-valuenow="pct" aria-valuemin="0" aria-valuemax="100">
+        <div class="progress-fill" :class="{ indeterminate: !total }" :style="total ? { width: pct + '%' } : {}"></div>
+      </div>
+
+      <p class="text-muted scan-progress-count" v-if="total">
+        [[ done ]] / [[ total ]] applications checked &middot; [[ pct ]]%
+      </p>
+      <p class="text-muted scan-progress-count" v-else>
+        Querying the NVD vulnerability database — this can take a moment without an API key.
+      </p>
+    </div>
+
+    <div v-show="status === 'error'" class="info-box info-box-bad">
+      <strong>Scan failed:</strong> [[ error ]]
+      <p style="margin-top:0.75rem">
+        <button class="btn btn-secondary" @click="retry">Try again</button>
+      </p>
+    </div>
+  </div>
+
+  <!-- Results fragment gets injected here once the job is done -->
+  <div v-show="status === 'done'" ref="slot"></div>
+</div>
+{% endblock %}

@@ -1,150 +1,186 @@
-# E8 Audit — Essential Eight Compliance Checker
+# E8 Audit — Essential Eight Compliance Platform
 
-A Python Flask application that assesses your system's compliance against the **Australian Signals Directorate (ASD) Essential Eight** security controls and calculates maturity levels (ML0–ML3).
+A Python/Flask application that assesses a system's compliance against the
+**Australian Signals Directorate (ASD) Essential Eight** and manages the work
+of getting compliant. It covers **all eight** mitigation strategies, calculates
+**Maturity Levels (ML0–ML3)**, tracks every finding as a remediation task, keeps
+a full **scan history**, and exports board-ready **PDF / HTML / CSV / JSON**.
 
-## What It Does
+> Ships with realistic **demo data** so you can explore the whole product with
+> `python app.py` — no target system or agent required.
 
-E8 Audit evaluates four core Essential Eight controls:
+---
 
-| Module | What It Checks |
-|---|---|
-| **Patch Applications** | Enumerates installed software and queries the NIST NVD API for known CVEs |
-| **Office Macro Hardening** | Reads Office/LibreOffice macro security settings from the registry or config files |
-| **Admin Privilege Audit** | Enumerates admin accounts, checks against a whitelist, flags stale/default accounts |
-| **Backup Status** | Queries OS event logs and backup tool logs for recent backup activity |
+## Why it's useful
 
-For each control, the tool:
-- Runs live system checks (or uses demo data)
-- Calculates a **Maturity Level (ML0–ML3)** per the ASD methodology
-- Generates specific **recommendations** to reach the next maturity level
-- Produces an **overall maturity level** (the minimum across all controls)
+Most "E8 checkers" score you once and stop. E8 Audit is built to be *run
+repeatedly by an MSP or internal IT team*:
 
-## Quick Start
+- **All 8 controls**, grouped by the three ASD objectives.
+- **Maturity trend over time** — every scan is stored and charted.
+- **Remediation register (POA&M)** — findings become trackable tasks with an
+  owner, due date, status and notes. Re-scans reconcile automatically: fixed
+  issues auto-resolve, regressions re-open, and your manual notes are preserved.
+- **Runtime settings** — org name, admin whitelist, thresholds and theme are
+  editable in the UI (stored in SQLite), no redeploy needed.
+- **Asset inventory** to record what's in scope.
+- **Light / dark theme**, responsive sidebar layout, toast notifications.
+
+---
+
+## The eight controls
+
+| # | Control | Module | What it checks |
+|---|---|---|---|
+| 1 | **Patch Applications** | `patch_assessment` | Installed software → NIST NVD CVE lookup |
+| 2 | **Patch Operating Systems** | `os_patching` | OS support status, missing/critical patches across a fleet |
+| 3 | **Multi-factor Authentication** | `mfa_auth` | MFA coverage/enforcement & factor strength per service |
+| 4 | **Restrict Admin Privileges** | `admin_audit` | Admin accounts vs whitelist, stale/default accounts |
+| 5 | **Application Control** | `app_control` | AppLocker/WDAC coverage, enforcement vs audit, block rules |
+| 6 | **Restrict Office Macros** | `macro_hardening` | VBAWarnings, internet-macro blocking, trusted locations |
+| 7 | **User Application Hardening** | `user_hardening` | Browser/Office/PDF hardening, PowerShell & cmd-line logging |
+| 8 | **Regular Backups** | `backup_status` | Backup recency, restore points, failures |
+
+The **overall maturity level is the minimum** across all eight controls, per the
+ASD methodology — your weakest control sets your score.
+
+---
+
+## Quick start
 
 ```bash
-# Install dependencies
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# Run in demo mode (default — uses mock data)
-python app.py
-
-# Open http://localhost:5000
+python app.py            # demo mode (default)
+# open http://localhost:5000   (macOS: http://localhost:5001)
 ```
 
-## Demo Mode vs Live Mode
+> **macOS note:** port 5000 is reserved by the AirPlay Receiver, so the app
+> defaults to **5001** on macOS. Override any platform with `PORT=8080 python app.py`.
+> (You can also free 5000 via System Settings › General › AirDrop & Handoff ›
+> AirPlay Receiver → Off.)
 
-The app supports two modes, controlled by the `E8_MODE` environment variable:
+---
 
-### Demo Mode (`E8_MODE=demo`)
-Uses mock data from `/data/mock/`. Safe to run anywhere — no system access needed. This is the default.
+## Demo vs Live mode
 
-### Live Mode (`E8_MODE=live`)
-Performs real system checks:
+Controlled by the `E8_MODE` environment variable (`demo` default, or `live`).
 
-- **Windows**: Reads the registry for installed software and Office settings, runs `net localgroup`/`net user` for admin auditing, queries Windows Event Log for backups
-- **Linux**: Parses `dpkg -l` or `rpm -qa` for packages, reads `/etc/group` and `/etc/sudoers` for admins, checks syslog for backup tool entries, reads LibreOffice config
+- **Demo** — uses the datasets in `data/mock/`. Safe anywhere.
+- **Live** — performs real host checks where possible:
+  - *Windows*: registry (installed software, Office macro & hardening keys),
+    `net localgroup`/`net user`, AppLocker via PowerShell, Windows Event Log &
+    `vssadmin` for backups.
+  - *Linux*: `dpkg`/`rpm`, `/etc/group` & `/etc/sudoers`, `apt` for OS patches,
+    syslog/borg/duplicity for backups, LibreOffice macro config.
+  - *macOS*: installed `.app` bundles + Homebrew for app patching, `dscl` for the
+    `admin` group, `softwareupdate`/`sw_vers` for OS patches, Time Machine
+    (`tmutil`) for backups, Gatekeeper/SIP (`spctl`/`csrutil`) for application
+    control, and FileVault/firewall/Gatekeeper/SIP for user-application
+    hardening. Office macros use the LibreOffice config if present. *(Reading
+    Time Machine history needs Full Disk Access for the terminal running the
+    app.)*
+  - **Auto-degradation**: any check that can't run (wrong OS, missing perms)
+    falls back to demo data for that module and logs a warning — the app never
+    crashes. MFA and fleet-wide OS/app-control views require an IdP / management
+    plane, so those illustrate the intended output using demo data.
 
-**Auto-degradation**: If a live check fails (wrong OS, missing permissions, command not found), that specific module falls back to demo mode automatically. The app never crashes — it logs a warning and continues.
+---
 
-```bash
-# Run in live mode
-E8_MODE=live python app.py
+## Screens
 
-# Or set in .env file
-echo "E8_MODE=live" > .env
-```
+- **Dashboard** — overall ML ring + compliance %, open-findings KPI, maturity
+  trend chart, all 8 controls as cards grouped by ASD objective, maturity radar,
+  application-CVE donut, and a sortable findings table.
+- **Remediation** — filterable POA&M register with inline status/owner/due-date
+  editing and CSV export.
+- **Scan History** — every scan with a trend chart; click through to view any
+  historical snapshot.
+- **Asset Inventory** — record systems in scope.
+- **Settings** — org, whitelist, thresholds, theme.
+- **Control detail pages** — one per control, with a per-control maturity level
+  and specific recommendations to reach the next level.
 
-## NVD API Key (Optional)
-
-The Patch Assessment module queries the [NIST National Vulnerability Database](https://nvd.nist.gov/developers/request-an-api-key). Without an API key, you're limited to 5 requests per 30 seconds. With a key, the limit increases to 50 requests per 30 seconds.
-
-```bash
-# Set your NVD API key
-NVD_API_KEY=your-key-here
-```
-
-NVD responses are cached locally in `/cache/` with a 24-hour TTL to avoid repeated API calls.
+---
 
 ## Configuration
 
-All configuration is via environment variables (or a `.env` file):
+Environment variables (or `.env`) provide startup defaults; the **Settings page**
+overrides most of them at runtime (stored in SQLite).
 
 | Variable | Default | Description |
 |---|---|---|
 | `E8_MODE` | `demo` | `live` or `demo` |
-| `NVD_API_KEY` | *(empty)* | NIST NVD API key for higher rate limits |
+| `HOST` | `127.0.0.1` | Address the web server binds to |
+| `PORT` | `5000` (`5001` on macOS) | Web server port |
+| `NVD_API_KEY` | *(empty)* | NIST NVD key for higher rate limits |
 | `SECRET_KEY` | `e8-audit-dev-secret` | Flask session secret |
-| `ADMIN_WHITELIST` | `Administrator,sysadmin,it_admin` | Comma-separated list of approved admin accounts |
-| `ORG_NAME` | `Organisation` | Organisation name shown on reports |
+| `ORG_NAME` | `Organisation` | Organisation name on reports |
+| `ADMIN_WHITELIST` | `Administrator,sysadmin,it_admin` | Approved admin accounts |
+| `RESTORE_TESTED_DAYS` | `90` | Restore-test window for backups |
+| `DB_PATH` | `data/e8_audit.db` | SQLite database location |
 | `LOG_LEVEL` | `INFO` | Python logging level |
-| `RESTORE_TESTED_DAYS` | `90` | Days threshold for restore test compliance |
 
-The admin whitelist can also be configured via `data/admin_whitelist.json`.
+---
 
-## Dashboard Features
-
-- **Status banner** showing overall maturity level, last scan time, and mode (LIVE/DEMO)
-- **Radar/spider chart** with the 4 controls on each axis, plotting maturity levels (0–3)
-- **Module score cards** with maturity level badges
-- **Findings table** — sortable by severity, showing module, description, current/expected state, and recommendations
-- **Run Scan** button — triggers a fresh scan via AJAX
-- **Export Report** button — downloads a styled HTML report with cover page
-
-## Reports
-
-- **HTML Report** (`/report/html` or `/api/report`) — styled report with cover page, maturity levels, per-control details, findings, and recommendations
-- **PDF Report** (`/report/pdf`) — printable PDF with the same content
-
-## API Endpoints
+## API & exports
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/results` | Get all module results with maturity scores |
-| GET | `/api/results/<module>` | Get results for a specific module |
-| POST | `/api/scan` | Trigger a fresh scan and return results |
-| GET | `/api/report` | Download the HTML compliance report |
+| POST | `/api/scan` | Run a fresh scan of all 8 controls |
+| GET | `/api/results` | Latest results + maturity + findings |
+| GET | `/api/results/<module>` | Single control result |
+| GET | `/api/trend` | Maturity/score history for charts |
+| GET | `/api/remediation` | Remediation register + stats |
+| GET | `/report/html`, `/report/pdf` | Full compliance report |
+| GET | `/export/findings.csv` | Findings as CSV |
+| GET | `/export/remediation.csv` | Remediation register as CSV |
+| GET | `/export/scan.json` | Full scan as JSON |
 
-## Project Structure
+---
+
+## Project structure
 
 ```
 e8-project/
-├── app.py                  # Flask app entry point
-├── config.py               # Configuration and env vars
-├── requirements.txt
-├── .env                    # Local config (not committed)
-├── data/
-│   ├── admin_whitelist.json
-│   └── mock/               # Demo mode data
-│       ├── patches.json
-│       ├── macros.json
-│       ├── admins.json
-│       └── backups.json
-├── modules/
-│   ├── patch_assessment.py # Patch Applications (E8 control)
-│   ├── macro_hardening.py  # Office Macro Hardening (E8 control)
-│   ├── admin_audit.py      # Admin Privilege Audit (E8 control)
-│   ├── backup_status.py    # Backup Status (E8 control)
-│   └── scoring.py          # Maturity level calculation engine
-├── reports/
-│   └── generator.py        # HTML and PDF report generation
-├── static/
-│   ├── css/style.css
-│   └── js/dashboard.js
-├── templates/
-│   ├── base.html
-│   ├── dashboard.html
-│   ├── modules/            # Per-module detail pages
-│   └── report/             # Report templates
-└── cache/                  # NVD API response cache (auto-created)
+├── app.py                  # Flask app: routes, scan orchestration
+├── config.py               # Env/config defaults
+├── db.py                   # SQLite: scans, remediation, settings, assets
+├── settings.py             # Runtime settings (DB over env defaults)
+├── modules/                # One module per Essential Eight control (8) + scoring
+├── reports/generator.py    # HTML + PDF report generation
+├── data/mock/              # Demo datasets for all 8 controls
+├── templates/              # Dashboard, controls, remediation, history, settings…
+├── static/                 # CSS design system + Chart.js helpers
+└── tests/                  # pytest suite (modules, scoring, db, routes)
 ```
 
-## Maturity Level Rubrics
+---
 
-| Level | Patch Applications | Macro Hardening | Admin Privileges | Backups |
-|---|---|---|---|---|
-| **ML0** | Critical CVEs unpatched | Macros enabled | Unexpected admins | No backups detected |
-| **ML1** | Only Medium/Low unpatched | Disabled with notification | All whitelisted, stale exist | Backups >48h old |
-| **ML2** | All patched within 1 month | Signed only + internet blocked | No stale/default accounts | Daily backups |
-| **ML3** | All patched within 48h | ML2 + restricted trusted locations | ML2 + expiring passwords | Daily + restore tested |
+## Tests
 
-The overall maturity level is the **minimum** across all four controls (per ASD methodology).
+```bash
+pytest -q        # 42 tests: modules, scoring, persistence, routes
+```
+
+Each test run uses an isolated temporary database and forces demo mode.
+
+---
+
+## Maturity rubric (summary)
+
+| Level | Meaning |
+|---|---|
+| **ML0** | Control not effectively implemented |
+| **ML1** | Baseline mitigations in place |
+| **ML2** | Strengthened / broader coverage |
+| **ML3** | Comprehensive, verifiable, automated |
+
+Per-control rubrics live in `modules/scoring.py`, and each control's detail page
+shows exactly what's needed to reach the next level.
+
+---
+
+*Not affiliated with or endorsed by the ASD. Assessment results are indicative
+and should be validated by a qualified security professional.*

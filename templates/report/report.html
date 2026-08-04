@@ -187,6 +187,74 @@
     {% endfor %}
   </tbody>
 </table>
+
+{% elif r.module == "os_patching" %}
+<p>{{ r.compliant }} of {{ r.total }} systems compliant.
+  {{ r.critical_count }} in critical state, {{ r.unsupported_count }} unsupported.</p>
+<table>
+  <thead><tr><th>Host</th><th>Operating System</th><th>Supported</th><th>Missing</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for s in r.systems %}
+    <tr class="{{ '' if s.compliant else 'fail' }}">
+      <td>{{ s.hostname }}</td>
+      <td>{{ s.os_name }}</td>
+      <td class="{{ 'pass' if s.supported else 'fail-text' }}">{{ "Yes" if s.supported else "EOL" }}</td>
+      <td>{{ s.missing_patches }} ({{ s.critical_missing }} crit)</td>
+      <td class="{{ 'pass' if s.compliant else 'fail-text' }}">{{ s.status | upper }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif r.module == "mfa_auth" %}
+<p>{{ r.compliant }} of {{ r.total }} services fully covered by enforced MFA.</p>
+<table>
+  <thead><tr><th>Service</th><th>Category</th><th>Coverage</th><th>Enforced</th><th>Factor</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for s in r.services %}
+    <tr class="{{ '' if s.compliant else 'fail' }}">
+      <td>{{ s.name }}</td>
+      <td>{{ s.category }}</td>
+      <td>{{ s.users_mfa }}/{{ s.users_total }}</td>
+      <td>{{ "Yes" if s.mfa_enforced else "No" }}</td>
+      <td>{{ s.strongest_factor }}</td>
+      <td class="{{ 'pass' if s.compliant else 'fail-text' }}">{{ "Compliant" if s.compliant else "Gap" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif r.module == "app_control" %}
+<p>{{ r.enforced_count }} enforced, {{ r.audit_only_count }} audit-only, of {{ r.total }} controls.</p>
+<table>
+  <thead><tr><th>Control</th><th>Scope</th><th>Enforcement</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for c in r.checks %}
+    <tr class="{{ '' if c.compliant else 'fail' }}">
+      <td>{{ c.label }}</td>
+      <td>{{ c.scope }}</td>
+      <td>{{ c.enforcement }}</td>
+      <td class="{{ 'pass' if c.compliant else 'fail-text' }}">{{ "Compliant" if c.compliant else "Gap" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif r.module == "user_hardening" %}
+<p>{{ r.compliant }} of {{ r.total }} hardening checks passing.</p>
+<table>
+  <thead><tr><th>Check</th><th>Tier</th><th>Status</th><th>Detail</th></tr></thead>
+  <tbody>
+    {% for c in r.checks %}
+    <tr class="{{ '' if c.compliant else 'fail' }}">
+      <td>{{ c.label }}</td>
+      <td>{{ c.tier }}</td>
+      <td class="{{ 'pass' if c.compliant else 'fail-text' }}">{{ "Hardened" if c.compliant else "Gap" }}</td>
+      <td>{{ c.detail or '—' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
 {% endif %}
 
 <!-- Recommendations for this control -->

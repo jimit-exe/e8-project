@@ -1,0 +1,12 @@
+{
+  "scan_time": "2026-04-09T10:00:00Z",
+  "checks": [
+    {"id": "ws_user_profiles", "label": "Execution control in user profile folders", "scope": "workstations", "solution": "Microsoft AppLocker", "enabled": true, "enforcement": "enforce", "file_types": ["exe", "dll", "script", "installer"], "compliant": true, "detail": "AppLocker enforcing on %USERPROFILE% and %TEMP%"},
+    {"id": "ws_temp", "label": "Execution control in temp folders", "scope": "workstations", "solution": "Microsoft AppLocker", "enabled": true, "enforcement": "enforce", "file_types": ["exe", "dll", "script", "installer"], "compliant": true, "detail": "Temp and download folders covered"},
+    {"id": "srv_control", "label": "Application control on servers", "scope": "servers", "solution": "Windows Defender Application Control", "enabled": true, "enforcement": "audit", "file_types": ["exe", "dll", "script"], "compliant": false, "detail": "WDAC deployed in AUDIT mode only — not enforced"},
+    {"id": "ms_block_rules", "label": "Microsoft recommended block rules applied", "scope": "workstations", "solution": "AppLocker", "enabled": false, "enforcement": "none", "file_types": [], "compliant": false, "detail": "Microsoft recommended block rules not deployed"},
+    {"id": "driver_control", "label": "Driver control (vulnerable driver blocklist)", "scope": "all", "solution": "WDAC / HVCI", "enabled": false, "enforcement": "none", "file_types": ["driver"], "compliant": false, "detail": "Vulnerable driver blocklist not enabled"},
+    {"id": "ruleset_validated", "label": "Ruleset validated annually", "scope": "all", "solution": "Process", "enabled": true, "enforcement": "n/a", "file_types": [], "compliant": true, "detail": "Last reviewed 2026-02-01"},
+    {"id": "central_logging", "label": "Allowed/blocked execution events centrally logged", "scope": "all", "solution": "SIEM", "enabled": true, "enforcement": "n/a", "file_types": [], "compliant": true, "detail": "Events forwarded to SIEM"}
+  ]
+}

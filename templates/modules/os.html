@@ -1,0 +1,70 @@
+{% extends layout|default("base.html") %}
+{% block title %}Patch Operating Systems — E8 Audit{% endblock %}
+{% block topbar %}{{ meta.icon }} Patch Operating Systems{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <a class="back-link" href="/">← Dashboard</a>
+  <h1>{{ result.title }}</h1>
+  <p class="subtitle">Scanned {{ result.scan_time[:19] | replace('T',' ') }}
+    {% if maturity %}<span class="ml-badge-sm ml-{{ maturity.maturity_level }}">ML{{ maturity.maturity_level }}</span>{% endif %}
+    {% if result.demo %}<span class="pill">demo data</span>{% endif %}
+  </p>
+</div>
+
+<div class="stat-row">
+  <div class="stat-card {% if result.score >= 80 %}score-good{% elif result.score >= 50 %}score-warning{% else %}score-bad{% endif %}">
+    <div class="stat-value">{{ result.score }}%</div><div class="stat-label">Compliance Score</div>
+  </div>
+  <div class="stat-card"><div class="stat-value">{{ result.total }}</div><div class="stat-label">Systems</div></div>
+  <div class="stat-card score-bad"><div class="stat-value">{{ result.critical_count }}</div><div class="stat-label">Critical State</div></div>
+  <div class="stat-card {% if result.unsupported_count %}score-bad{% else %}score-good{% endif %}">
+    <div class="stat-value">{{ result.unsupported_count }}</div><div class="stat-label">Unsupported OS</div>
+  </div>
+</div>
+
+{% if maturity and maturity.recommendations %}
+<div class="recommendations">
+  <h3>Recommendations to reach ML{{ maturity.maturity_level + 1 if maturity.maturity_level < 3 else 3 }}</h3>
+  <ul>{% for rec in maturity.recommendations %}<li>{{ rec }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<h2>Operating System Fleet</h2>
+<div class="table-wrap">
+<table class="data-table">
+  <thead><tr>
+    <th>Host</th><th>Operating System</th><th>Role</th><th>Exposure</th>
+    <th>Support</th><th>Last Patched</th><th>Missing</th><th>Status</th>
+  </tr></thead>
+  <tbody>
+    {% for s in result.systems %}
+    <tr class="{% if not s.compliant %}row-fail{% endif %}">
+      <td><strong>{{ s.hostname }}</strong></td>
+      <td>{{ s.os_name }}</td>
+      <td>{{ s.role }}</td>
+      <td>{% if s.internet_facing %}<span class="flag-tag">Internet-facing</span>{% else %}<span class="text-muted">Internal</span>{% endif %}</td>
+      <td>{% if s.supported %}<span class="status-pass">Supported</span>{% else %}<span class="status-fail">End-of-life</span>{% endif %}</td>
+      <td>{{ s.last_patched }}{% if s.patch_lag_days %}<br/><span class="text-muted" style="font-size:0.75em">{{ s.patch_lag_days }}d behind</span>{% endif %}</td>
+      <td>
+        {% if s.critical_missing %}<span class="sev-badge sev-critical">{{ s.critical_missing }} crit</span> {% endif %}
+        {% if s.high_missing %}<span class="sev-badge sev-high">{{ s.high_missing }} high</span> {% endif %}
+        {% if not s.critical_missing and not s.high_missing %}{{ s.missing_patches }}{% endif %}
+      </td>
+      <td>
+        {% if s.status == 'ok' %}<span class="status-pass">OK</span>
+        {% elif s.status == 'warning' %}<span class="status-warn">Warning</span>
+        {% else %}<span class="status-fail">Critical</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<div class="info-box">
+  <strong>E8 requirement:</strong> Patch operating systems within <strong>two weeks</strong> of release
+  (48 hours for internet-facing systems and critical vulnerabilities), and use only vendor-supported
+  operating systems. ML3 requires patching critical OS vulnerabilities within 48 hours across the fleet.
+</div>
+{% endblock %}

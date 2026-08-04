@@ -1,0 +1,63 @@
+{% extends layout|default("base.html") %}
+{% block title %}Application Control — E8 Audit{% endblock %}
+{% block topbar %}{{ meta.icon }} Application Control{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <a class="back-link" href="/">← Dashboard</a>
+  <h1>{{ result.title }}</h1>
+  <p class="subtitle">Scanned {{ result.scan_time[:19] | replace('T',' ') }}
+    {% if maturity %}<span class="ml-badge-sm ml-{{ maturity.maturity_level }}">ML{{ maturity.maturity_level }}</span>{% endif %}
+    {% if result.demo %}<span class="pill">demo data</span>{% endif %}
+  </p>
+</div>
+
+<div class="stat-row">
+  <div class="stat-card {% if result.score >= 80 %}score-good{% elif result.score >= 50 %}score-warning{% else %}score-bad{% endif %}">
+    <div class="stat-value">{{ result.score }}%</div><div class="stat-label">Compliance Score</div>
+  </div>
+  <div class="stat-card"><div class="stat-value">{{ result.total }}</div><div class="stat-label">Controls</div></div>
+  <div class="stat-card score-good"><div class="stat-value">{{ result.enforced_count }}</div><div class="stat-label">Enforced</div></div>
+  <div class="stat-card score-warning"><div class="stat-value">{{ result.audit_only_count }}</div><div class="stat-label">Audit-only</div></div>
+</div>
+
+{% if maturity and maturity.recommendations %}
+<div class="recommendations">
+  <h3>Recommendations to reach ML{{ maturity.maturity_level + 1 if maturity.maturity_level < 3 else 3 }}</h3>
+  <ul>{% for rec in maturity.recommendations %}<li>{{ rec }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<h2>Application Control Coverage</h2>
+<div class="table-wrap">
+<table class="data-table">
+  <thead><tr>
+    <th>Control</th><th>Scope</th><th>Solution</th><th>Enforcement</th><th>File Types</th><th>Status</th>
+  </tr></thead>
+  <tbody>
+    {% for c in result.checks %}
+    <tr class="{% if not c.compliant %}row-fail{% endif %}">
+      <td><strong>{{ c.label }}</strong><br/><span class="text-muted" style="font-size:0.75em">{{ c.detail }}</span></td>
+      <td><span class="group-badge">{{ c.scope | title }}</span></td>
+      <td>{{ c.solution }}</td>
+      <td>
+        {% if c.enforcement == 'enforce' %}<span class="status-pass">Enforce</span>
+        {% elif c.enforcement == 'audit' %}<span class="status-warn">Audit only</span>
+        {% elif c.enforcement in ('n/a', None) %}<span class="text-muted">—</span>
+        {% else %}<span class="status-fail">None</span>{% endif %}
+      </td>
+      <td>{% for t in c.file_types %}<span class="cve-badge">{{ t }}</span> {% else %}<span class="text-muted">—</span>{% endfor %}</td>
+      <td>{% if c.compliant %}<span class="status-pass">Compliant</span>{% else %}<span class="status-fail">Gap</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<div class="info-box">
+  <strong>E8 requirement:</strong> Restrict execution to an approved set of applications. ML1 covers
+  workstation user profile and temp folders; ML2 adds servers plus Microsoft's recommended block rules;
+  ML3 adds driver control, an annually-validated ruleset and centralised execution logging.
+  <strong>Audit-only policies do not meet the control</strong> — they must be enforced.
+</div>
+{% endblock %}

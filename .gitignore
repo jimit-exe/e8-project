@@ -30,6 +30,14 @@ Desktop.ini
 # NVD cache (regenerated at runtime)
 cache/
 
+# SQLite database (regenerated at runtime)
+data/*.db
+data/*.db-journal
+data/*.db-wal
+
+# Virtualenv
+.venv/
+
 # Generated reports
 reports/output/
 

@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 
-from config import DEMO_MODE, IS_WINDOWS, IS_LINUX
+from config import DEMO_MODE, IS_WINDOWS, IS_LINUX, IS_MACOS
 
 logger = logging.getLogger(__name__)
 
@@ -165,16 +165,30 @@ def _get_trusted_locations(app: str, version: str) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# Linux — LibreOffice check
+# LibreOffice check (Linux + macOS)
 # ---------------------------------------------------------------------------
 
-def _read_libreoffice_config() -> list[dict]:
-    """Check LibreOffice macro security on Linux."""
-    results = []
-    config_path = Path.home() / ".config" / "libreoffice" / "4" / "user" / "registrymodifications.xcu"
+def _libreoffice_config_path() -> Path | None:
+    """Return the first existing LibreOffice user config, across platforms."""
+    candidates = [
+        # Linux
+        Path.home() / ".config" / "libreoffice" / "4" / "user" / "registrymodifications.xcu",
+        # macOS
+        Path.home() / "Library" / "Application Support" / "LibreOffice" / "4" / "user" / "registrymodifications.xcu",
+    ]
+    for path in candidates:
+        if path.exists():
+            return path
+    return None
 
-    if not config_path.exists():
-        raise RuntimeError(f"LibreOffice config not found at {config_path}")
+
+def _read_libreoffice_config() -> list[dict]:
+    """Check LibreOffice macro security (Linux and macOS)."""
+    results = []
+    config_path = _libreoffice_config_path()
+
+    if config_path is None:
+        raise RuntimeError("LibreOffice user config not found")
 
     try:
         content = config_path.read_text()
@@ -239,7 +253,7 @@ def run() -> dict:
         try:
             if IS_WINDOWS:
                 checks = _read_office_registry()
-            elif IS_LINUX:
+            elif IS_LINUX or IS_MACOS:
                 checks = _read_libreoffice_config()
             else:
                 raise RuntimeError(f"No macro check available for {os.name}")
