@@ -38,7 +38,7 @@ def _read_office_registry() -> list[dict]:
     try:
         import winreg
     except ImportError:
-        raise RuntimeError("winreg not available — not on Windows")
+        raise RuntimeError("winreg not available — not on this machine or not running Windows")
 
     for app in OFFICE_APPS:
         for version in OFFICE_VERSIONS:
